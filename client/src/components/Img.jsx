@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ImageOff } from 'lucide-react';
+import { assetUrl } from '../lib';
 
 export default function Img({ src, alt = '', className = '' }) {
   const [failed, setFailed] = useState(false);
@@ -12,7 +13,7 @@ export default function Img({ src, alt = '', className = '' }) {
   }
   return (
     <img
-      src={src}
+      src={assetUrl(src)}
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}

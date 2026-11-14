@@ -1,11 +1,10 @@
-import { Heart, Plus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Heart, Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import Img from './Img';
-
-const money = (n) =>
-  new Intl.NumberFormat('en', {
-    style: 'currency',
-    currency: import.meta.env.VITE_CURRENCY || 'USD',
-  }).format(Number(n));
+import { useStore } from '../store';
+import { money } from '../lib';
+import { track } from '../pixel';
 
 function Arrow({ label, disabled, onClick, children }) {
   return (
@@ -20,37 +19,80 @@ function Arrow({ label, disabled, onClick, children }) {
   );
 }
 
-function Card({ p, wished, onWish, onAdd }) {
+export function Card({ p }) {
+  const { add, wished, toggleWish } = useStore();
+  const nav = useNavigate();
+  const [added, setAdded] = useState(false);
+  const single = p.variants.length === 1 ? p.variants[0] : null;
+  const inStock = p.variants.some((v) => v.stock > 0);
+  const from = p.variants.length ? Math.min(...p.variants.map((v) => v.price)) : 0;
+  const isWished = wished.has(p.id);
+
+  const onAdd = () => {
+    if (!single) return nav(`/product/${p.slug}`);
+    add({
+      variantId: single.id, productId: p.id, slug: p.slug, name: p.name, label: single.label,
+      price: single.price, image: p.image_url, origin: p.origin, note: p.note, stock: single.stock,
+    });
+    track('AddToCart', { content_ids: [String(p.id)], content_type: 'product', value: single.price, currency: 'MWK' });
+    setAdded(true);
+    setTimeout(() => setAdded(false), 1200);
+  };
+
   return (
     <article className="flex flex-col rounded-xl border border-line bg-white p-3 transition-colors duration-150 hover:border-brand md:p-4">
       <div className="relative aspect-square overflow-hidden rounded-lg bg-sand-deep">
-        <Img src={p.image_url} alt={p.name} className="h-full w-full" />
+        <Link to={`/product/${p.slug}`} aria-label={p.name} tabIndex={-1}>
+          <Img src={p.image_url} alt="" className="h-full w-full" />
+        </Link>
         <button
-          aria-label={wished ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
-          aria-pressed={wished}
-          onClick={() => onWish(p.id)}
-          className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 transition-colors duration-150 hover:text-brand ${wished ? 'text-brand' : 'text-muted'}`}
+          aria-label={isWished ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
+          aria-pressed={isWished}
+          onClick={() => toggleWish(p.id)}
+          className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 transition-colors duration-150 hover:text-brand ${isWished ? 'text-brand' : 'text-muted'}`}
         >
-          <Heart size={18} strokeWidth={1.75} fill={wished ? 'currentColor' : 'none'} />
+          <Heart size={18} strokeWidth={1.75} fill={isWished ? 'currentColor' : 'none'} />
         </button>
       </div>
-      <h3 className="mt-3 text-[15px] font-semibold leading-snug">{p.name}</h3>
+      <h3 className="mt-3 text-[15px] font-semibold leading-snug">
+        <Link to={`/product/${p.slug}`} className="hover:text-brand">{p.name}</Link>
+      </h3>
       <p className="text-[12px] text-muted">{p.subtitle}</p>
-      <div className="mt-auto flex items-center justify-between pt-3">
-        <span className="text-[14px] font-bold text-brand">{money(p.price)}</span>
+      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+        <span className="text-[14px] font-bold text-brand">
+          {p.variants.length > 1 ? 'From ' : ''}{money(from)}
+        </span>
         <button
-          aria-label={`Add ${p.name} to cart`}
+          disabled={!inStock}
+          aria-label={single ? `Add ${p.name} to cart` : `Choose options for ${p.name}`}
           onClick={onAdd}
-          className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-brand-hover"
+          className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Plus size={14} strokeWidth={2} aria-hidden="true" /> Add
+          {!inStock ? 'Sold out' : added ? (<><Check size={14} strokeWidth={2} aria-hidden="true" /> Added</>) : single ? (<><Plus size={14} strokeWidth={2} aria-hidden="true" /> Add</>) : 'Options'}
         </button>
       </div>
     </article>
   );
 }
 
-export default function ProductGrid({ title, items, total, page, pageSize, loading, error, wished, onWish, onAdd, onPage }) {
+function FilterBar({ sort, min, max, onFilter }) {
+  const box = 'rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-[13px] outline-none focus:border-brand';
+  const dirty = sort !== 'newest' || min || max;
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2">
+      <select aria-label="Sort products" value={sort} onChange={(e) => onFilter({ s: e.target.value === 'newest' ? '' : e.target.value })} className={box}>
+        <option value="newest">Newest first</option>
+        <option value="price_asc">Price: low to high</option>
+        <option value="price_desc">Price: high to low</option>
+      </select>
+      <input aria-label="Minimum price in MK" type="number" min="0" inputMode="numeric" placeholder="Min price" value={min} onChange={(e) => onFilter({ min: e.target.value })} className={`${box} w-28`} />
+      <input aria-label="Maximum price in MK" type="number" min="0" inputMode="numeric" placeholder="Max price" value={max} onChange={(e) => onFilter({ max: e.target.value })} className={`${box} w-28`} />
+      {dirty && <button onClick={() => onFilter({ s: '', min: '', max: '' })} className="text-[13px] font-semibold text-brand underline">Clear</button>}
+    </div>
+  );
+}
+
+export default function ProductGrid({ title, items, total, page, pageSize, loading, error, onPage, sort, min, max, onFilter }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <section id="products" className="mt-10 scroll-mt-20 pb-16">
@@ -68,6 +110,8 @@ export default function ProductGrid({ title, items, total, page, pageSize, loadi
         )}
       </div>
 
+      {!error && <FilterBar sort={sort} min={min} max={max} onFilter={onFilter} />}
+
       {error ? (
         <p className="mt-5 rounded-xl border border-line bg-white p-6 text-[14px] text-muted">{error}</p>
       ) : !loading && items.length === 0 ? (
@@ -80,9 +124,7 @@ export default function ProductGrid({ title, items, total, page, pageSize, loadi
             ? Array.from({ length: pageSize }, (_, i) => (
                 <div key={i} className="aspect-[3/4] animate-pulse rounded-xl border border-line bg-white" />
               ))
-            : items.map((p) => (
-                <Card key={p.id} p={p} wished={wished.has(p.id)} onWish={onWish} onAdd={onAdd} />
-              ))}
+            : items.map((p) => <Card key={p.id} p={p} />)}
         </div>
       )}
     </section>

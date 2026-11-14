@@ -1,12 +1,7 @@
 import { useState } from 'react';
-import { User, Heart, ShoppingCart, X } from 'lucide-react';
-
-const LINKS = [
-  { label: 'Categories', href: '#categories' },
-  { label: 'Deals', href: '#products', filter: 'deals' },
-  { label: 'New Arrivals', href: '#products', filter: 'all' },
-  { label: 'Sell', href: '#' },
-];
+import { Link } from 'react-router-dom';
+import { Heart, ShoppingCart, X } from 'lucide-react';
+import { useStore } from '../store';
 
 const TwoLineMenu = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
@@ -17,19 +12,20 @@ const TwoLineMenu = () => (
 function Brand() {
   const [logo, setLogo] = useState(true);
   return (
-    <a href="#" aria-label="Abdul's Halaal Market home" className="flex items-center gap-2 text-white">
+    <Link to="/" aria-label="Abdul's Halaal Market home" className="flex items-center gap-2 text-white">
       {logo && <img src="/logo.png" alt="" onError={() => setLogo(false)} className="h-8 w-auto" />}
       <span className="text-[18px] font-bold tracking-[-0.02em] md:text-[20px]">
         <span className="hidden sm:inline">Abdul's Halaal Market</span>
         <span className="sm:hidden">Halaal Market</span>
       </span>
-    </a>
+    </Link>
   );
 }
 
-function IconBtn({ label, count = 0, children }) {
+function IconLink({ to, label, count = 0, children }) {
   return (
-    <button
+    <Link
+      to={to}
       aria-label={label}
       className="relative grid h-10 w-10 place-items-center rounded-full text-white transition-colors duration-150 hover:bg-brand-hover"
     >
@@ -39,16 +35,19 @@ function IconBtn({ label, count = 0, children }) {
           {count}
         </span>
       )}
-    </button>
+    </Link>
   );
 }
 
-export default function Header({ cart, wishCount, onFilter }) {
+export default function Header() {
+  const { count, wished, shop } = useStore();
   const [open, setOpen] = useState(false);
-  const go = (l) => {
-    if (l.filter) onFilter(l.filter);
-    setOpen(false);
-  };
+  const links = [
+    { label: 'Categories', to: '/#categories' },
+    ...(shop.hasDeals ? [{ label: 'Deals', to: '/?c=deals#products' }] : []),
+    { label: 'New Arrivals', to: '/#products' },
+    { label: 'Track Order', to: '/track' },
+  ];
 
   return (
     <header className="sticky top-0 z-40 border-b border-white/[0.12] bg-brand">
@@ -65,32 +64,23 @@ export default function Header({ cart, wishCount, onFilter }) {
         </div>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
-          {LINKS.map((l) => (
-            <a
-              key={l.label}
-              href={l.href}
-              onClick={() => go(l)}
-              className="rounded-md px-3 py-1.5 text-[14px] text-white transition-colors duration-150 hover:bg-brand-hover"
-            >
+          {links.map((l) => (
+            <Link key={l.label} to={l.to} className="rounded-md px-3 py-1.5 text-[14px] text-white transition-colors duration-150 hover:bg-brand-hover">
               {l.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
         <div className="flex items-center gap-1">
-          <div className="hidden items-center gap-1 md:flex">
-            <IconBtn label="Account"><User size={20} strokeWidth={1.75} /></IconBtn>
-            <IconBtn label="Wishlist" count={wishCount}><Heart size={20} strokeWidth={1.75} /></IconBtn>
+          <div className="hidden md:block">
+            <IconLink to="/wishlist" label="Wishlist" count={wished.size}><Heart size={20} strokeWidth={1.75} /></IconLink>
           </div>
-          <IconBtn label="Shopping cart" count={cart}><ShoppingCart size={20} strokeWidth={1.75} /></IconBtn>
+          <IconLink to="/cart" label="Shopping cart" count={count}><ShoppingCart size={20} strokeWidth={1.75} /></IconLink>
         </div>
       </div>
 
       <div className={`fixed inset-0 z-50 md:hidden ${open ? '' : 'pointer-events-none'}`}>
-        <div
-          onClick={() => setOpen(false)}
-          className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0'}`}
-        />
+        <div onClick={() => setOpen(false)} className={`absolute inset-0 bg-ink/40 transition-opacity duration-200 ${open ? 'opacity-100' : 'opacity-0'}`} />
         <aside
           className={`absolute left-0 top-0 flex h-full w-72 flex-col bg-brand p-4 transition-[transform,visibility] duration-200 ease-out ${
             open ? 'visible translate-x-0' : 'invisible -translate-x-full'
@@ -103,19 +93,16 @@ export default function Header({ cart, wishCount, onFilter }) {
             </button>
           </div>
           <nav className="mt-6 flex flex-col" aria-label="Mobile">
-            {LINKS.map((l) => (
-              <a key={l.label} href={l.href} onClick={() => go(l)} className="rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover">
+            {links.map((l) => (
+              <Link key={l.label} to={l.to} onClick={() => setOpen(false)} className="rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover">
                 {l.label}
-              </a>
+              </Link>
             ))}
           </nav>
-          <div className="mt-auto flex flex-col border-t border-white/[0.12] pt-3">
-            <button className="flex items-center gap-3 rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover">
-              <User size={18} strokeWidth={1.75} /> Account
-            </button>
-            <button className="flex items-center gap-3 rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover">
-              <Heart size={18} strokeWidth={1.75} /> Wishlist{wishCount > 0 ? ` (${wishCount})` : ''}
-            </button>
+          <div className="mt-auto border-t border-white/[0.12] pt-3">
+            <Link to="/wishlist" onClick={() => setOpen(false)} className="flex items-center gap-3 rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover">
+              <Heart size={18} strokeWidth={1.75} /> Wishlist{wished.size > 0 ? ` (${wished.size})` : ''}
+            </Link>
           </div>
         </aside>
       </div>

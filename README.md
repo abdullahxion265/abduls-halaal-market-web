@@ -1,43 +1,79 @@
 # Abdul's Halaal Market
 
-Multi-category e-commerce storefront. React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db).
+Online shop. React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db).
 
 ## Run locally (XAMPP)
 
-1. Start Apache and MySQL in XAMPP.
-2. Import the database: open phpMyAdmin, Import, choose `db/schema.sql`. Or from a terminal: `mysql -u root < db/schema.sql`
+1. Start MySQL in XAMPP.
+2. Import `db/schema.sql` in phpMyAdmin (Import tab). It resets the database, so run it on first setup only.
 3. Server:
    ```
    cd server
    copy .env.example .env
+   ```
+   Open `server/.env` and set `JWT_SECRET` (the server will not start without it). Generate one:
+   ```
+   node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+   ```
+   Then:
+   ```
    npm install
+   npm run create-admin -- you@example.com "a password of 10 or more characters"
    npm run dev
    ```
-   Runs on http://localhost:5000. Check http://localhost:5000/api/health
+   Check http://localhost:5000/api/health
 4. Client:
    ```
    cd client
    npm install
    npm run dev
    ```
-   Runs on http://localhost:5173. Vite proxies `/api` to the server.
+   Open http://localhost:5173
 
-## Logo
+## Admin panel
 
-Put your logo at `client/public/logo.png` (transparent PNG, roughly 100px tall or more, works best in white or light colours on the green header). It appears beside the name in the header and as the browser tab icon. Without the file, only the name shows.
+Sign in at http://localhost:5173/admin with the account you created. From there:
+- Orders: filter by status or payment, open an order, mark payment received, move it through Received, Confirmed, Packed, Out for delivery, Delivered. Cancelling returns the items to stock.
+- Products: add or edit products, sizes, prices, stock, hide a product, mark deals, upload photos (resized and compressed automatically).
+- Categories: add, rename, change image, delete (only when empty).
+
+Upgrading a Phase 2 database without losing orders: run `db/migrations/phase3.sql` in phpMyAdmin instead of `schema.sql`.
+
+## Order emails and WhatsApp
+
+Fill `SMTP_*` and `ORDER_NOTIFY_EMAIL` in `server/.env` to get an email on every new order (and customers who give an email get a confirmation). Set `SHOP_WHATSAPP` to show a "Message us on WhatsApp" button on the order page. Both are optional.
+
+## Your setup checklist
+
+- Logo: `client/public/logo.png` (transparent PNG, light colours for the green header).
+- Product photos: upload them in the admin panel (the starter files in `client/public/products/` are only used until you do).
+- Payment numbers and account name: `server/.env` (PAY_AIRTEL, PAY_MPAMBA, PAY_ACCOUNT_NAME).
+- Prices and stock: manage them in the admin panel.
+
+## How orders work
+
+- Customers add items, check out as guests, and get an order number like AHM-1A2B3C.
+- Prices and stock are always re-checked on the server. Stock is reduced when the order is placed.
+- Mobile money: the customer pays your Airtel Money or TNM Mpamba number, then enters the transaction reference on the order page. The order shows "Verifying payment" until you mark it paid.
+- Cash on delivery is only offered for home delivery in Blantyre. Courier orders are mobile money only.
+- Delivery rules live in `server/delivery.js`. Transport is paid by the buyer, so no delivery fee is added to totals.
+- You change order and payment status in the admin panel.
+- Customers track an order at `/track` with the order number and the phone number they used.
 
 ## API
 
-- `GET /api/categories`
-- `GET /api/products?category=<slug>&deal=1&q=<text>&limit=8&offset=0` returns `{ items, total }`
+- `GET /api/config`, `GET /api/categories`, `GET /api/delivery?city=&origins=`
+- `GET /api/products?category=&deal=1&q=&ids=&limit=&offset=`, `GET /api/products/:slug`
+- `/api/admin/*` needs an admin login (JWT).
+- `POST /api/orders`, `GET /api/orders/:orderNo?phone=`, `POST /api/orders/:orderNo/payment`
 
-## Deploy (cPanel)
+## Deploy
 
-- Client: set `VITE_API_URL=https://your-api-domain` and optionally `VITE_CURRENCY=MWK` in `client/.env`, run `npm run build`, upload `client/dist`.
-- Server: Node.js app in cPanel pointing at `server/index.js`, with the `.env` values filled in. Set `CORS_ORIGIN` to the client domain.
+Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`. In production one Node process serves the API, uploaded photos and the built website, and fills in Facebook link-preview tags for product pages.
 
-## Images
+## Production extras
 
-Product, category and banner images are hotlinked from Unsplash. Product and category URLs live in `db/schema.sql`; banner URLs in `client/src/images.js`. Any image that fails to load shows a neutral placeholder tile. Replace with your own files (studio cutouts on white suit the spec best) by updating those URLs.
-
-`Sell` in the navigation is a placeholder for vendor onboarding.
+- Link previews: set `PUBLIC_URL` in `server/.env`. Product links shared on Facebook or WhatsApp show the product photo, name and price.
+- Meta Pixel: set `VITE_META_PIXEL_ID` in `client/.env` before building. It records page views, product views, add to cart, checkout and purchases.
+- Footer contact details: `SHOP_PHONE`, `SHOP_EMAIL`, `SHOP_FACEBOOK`, `SHOP_WHATSAPP` in `server/.env`.
+- Policy pages (Delivery, Returns, Terms, Privacy) are drafts in `client/src/pages/Info.jsx`. Review them before launch.

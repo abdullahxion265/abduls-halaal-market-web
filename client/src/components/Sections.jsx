@@ -2,13 +2,6 @@ import { Search } from 'lucide-react';
 import Img from './Img';
 import { IMG } from '../images';
 
-const PILLS = [
-  { label: 'Groceries', value: 'groceries' },
-  { label: 'Electronics', value: 'electronics' },
-  { label: 'Home & Living', value: 'home-living' },
-  { label: 'Daily Deals', value: 'deals' },
-];
-
 const pill = 'inline-flex rounded-full px-6 py-2.5 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
 
 export function Hero() {
@@ -34,7 +27,11 @@ export function Hero() {
   );
 }
 
-export function SearchStrip({ q, onQuery, filter, onFilter }) {
+export function SearchStrip({ q, onQuery, filter, onFilter, categories = [], hasDeals = false }) {
+  const pills = [
+    ...categories.map((c) => ({ label: c.name, value: c.slug })),
+    ...(hasDeals ? [{ label: 'Daily Deals', value: 'deals' }] : []),
+  ];
   return (
     <div className="border-b border-line bg-cream">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-center md:px-8">
@@ -50,7 +47,7 @@ export function SearchStrip({ q, onQuery, filter, onFilter }) {
           />
         </label>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
-          {PILLS.map((p) => {
+          {pills.map((p) => {
             const active = filter === p.value;
             return (
               <button
