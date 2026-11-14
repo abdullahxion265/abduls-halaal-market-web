@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Hero, SearchStrip, Categories, TrustStrip } from '../components/Sections';
 import ProductGrid from '../components/Products';
 import { getCategories, getProducts } from '../api';
-import { useStore } from '../store';
 
 const PAGE_SIZE = 8;
 
 export default function Home() {
-  const { shop } = useStore();
   const [sp, setSp] = useSearchParams();
   const filter = sp.get('c') || 'all';
   const q = sp.get('q') || '';
@@ -71,7 +69,6 @@ export default function Home() {
         filter={filter}
         onFilter={applyFilter}
         categories={categories}
-        hasDeals={shop.hasDeals}
       />
       <div className="mx-auto max-w-[1280px] px-4 md:px-8">
         <ProductGrid
@@ -87,6 +84,7 @@ export default function Home() {
           min={min}
           max={max}
           onFilter={(patch) => setParams({ ...patch, p: '' })}
+          empty={filter === 'deals' && !q.trim() ? <>No deals right now. Special offers appear here, so check back soon. <Link to="/#products" className="font-semibold text-brand underline">See all products</Link></> : null}
         />
         <Categories categories={categories} onPick={pickCategory} />
         <div className="pb-16"><TrustStrip /></div>

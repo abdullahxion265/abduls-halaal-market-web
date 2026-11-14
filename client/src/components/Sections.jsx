@@ -1,27 +1,103 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Search, Smartphone, Truck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, Search, Smartphone, Tag, Truck } from 'lucide-react';
 import Img from './Img';
 import { getProducts } from '../api';
+import { money } from '../lib';
 
 const pill = 'inline-flex min-h-11 items-center rounded-full px-6 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
 
-// The hero shows your newest products with photos, so it updates itself when you add products in the admin.
+function Slide({ p }) {
+  const prices = p.variants.map((v) => v.price);
+  const from = prices.length ? Math.min(...prices) : 0;
+  const to = prices.length ? Math.max(...prices) : 0;
+  const href = `/product/${p.slug}`;
+  return (
+    <article className="w-full shrink-0 snap-center overflow-hidden rounded-2xl bg-white text-ink">
+      <Link to={href} aria-label={`${p.name}, view product`} className="block">
+        <div className="h-36 overflow-hidden bg-sand sm:h-48">
+          {p.image_url ? (
+            <Img src={p.image_url} alt="" className="h-full w-full" />
+          ) : (
+            <div className="grid h-full place-items-center p-6 text-center text-[22px] font-bold tracking-[-0.02em] text-brand">{p.name}</div>
+          )}
+        </div>
+      </Link>
+      <div className="flex items-center justify-between gap-3 p-4">
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1 rounded-full bg-sand px-2.5 py-0.5 text-[11px] font-semibold text-brand">
+            {p.is_deal ? <><Tag size={12} strokeWidth={2} aria-hidden="true" /> Daily deal</> : 'New arrival'}
+          </span>
+          <h3 className="mt-1 truncate text-[16px] font-semibold">{p.name}</h3>
+          <p className="text-[14px] font-bold text-brand">{to > from ? 'From ' : ''}{money(from)}</p>
+        </div>
+        <Link to={href} className={`${pill} shrink-0 bg-brand text-white hover:bg-brand-hover`}>Shop Now</Link>
+      </div>
+    </article>
+  );
+}
+
+// Swipeable on touch (native scroll snap), with arrows and dots for mouse users.
+export function DealsCarousel({ slides }) {
+  const ref = useRef(null);
+  const [i, setI] = useState(0);
+  const go = (n) => {
+    const el = ref.current;
+    if (!el) return;
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ left: n * el.clientWidth, behavior: calm ? 'auto' : 'smooth' });
+  };
+  const onScroll = () => {
+    const el = ref.current;
+    if (el && el.clientWidth) setI(Math.round(el.scrollLeft / el.clientWidth));
+  };
+  const arrow = 'grid h-11 w-11 place-items-center rounded-full border border-white/40 text-white transition-colors duration-150 hover:bg-brand-hover disabled:opacity-40';
+  return (
+    <div className="w-full md:max-w-md md:justify-self-end">
+      <div
+        ref={ref}
+        onScroll={onScroll}
+        role="region"
+        aria-roledescription="carousel"
+        aria-label="Daily deals and new arrivals"
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-2xl"
+      >
+        {slides.map((p) => <Slide key={p.id} p={p} />)}
+      </div>
+      {slides.length > 1 && (
+        <div className="mt-2 flex items-center justify-between">
+          <div className="flex">
+            {slides.map((p, n) => (
+              <button key={p.id} aria-label={`Show item ${n + 1} of ${slides.length}`} aria-current={n === i} onClick={() => go(n)} className="grid h-11 w-6 place-items-center">
+                <span className={`h-2 rounded-full transition-all duration-200 ${n === i ? 'w-6 bg-white' : 'w-2 bg-white/40'}`} />
+              </button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <button aria-label="Previous item" disabled={i === 0} onClick={() => go(i - 1)} className={arrow}><ChevronLeft size={18} strokeWidth={1.75} /></button>
+            <button aria-label="Next item" disabled={i >= slides.length - 1} onClick={() => go(i + 1)} className={arrow}><ChevronRight size={18} strokeWidth={1.75} /></button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Up to 3 items: products ticked "Daily deal" first, then the newest products.
 export function Hero() {
-  const [items, setItems] = useState([]);
+  const [slides, setSlides] = useState([]);
   useEffect(() => {
-    getProducts({ limit: 6, offset: 0 })
-      .then((d) => setItems(d.items.filter((p) => p.image_url).slice(0, 3)))
+    Promise.all([getProducts({ filter: 'deals', limit: 3, offset: 0 }), getProducts({ limit: 6, offset: 0 })])
+      .then(([deals, fresh]) => {
+        const seen = new Set(deals.items.map((p) => p.id));
+        setSlides([...deals.items, ...fresh.items.filter((p) => !seen.has(p.id))].slice(0, 3));
+      })
       .catch(() => {});
   }, []);
-  const n = items.length;
-  const tile = 'h-full w-full rounded-2xl shadow-[0_12px_28px_rgba(0,0,0,0.22)]';
-  const span = (i) =>
-    i === 0 ? (n === 1 ? 'col-span-5 row-span-2' : 'col-span-3 row-span-2') : n === 2 ? 'col-span-2 row-span-2' : 'col-span-2';
 
   return (
     <section className="bg-brand">
-      <div className="mx-auto grid min-h-[360px] max-w-[1280px] items-center gap-8 px-4 py-10 md:grid-cols-[55fr_45fr] md:px-8 md:py-0">
+      <div className="mx-auto grid min-h-[360px] max-w-[1280px] items-center gap-8 px-4 py-10 md:grid-cols-[55fr_45fr] md:px-8 md:py-8">
         <div className="text-white">
           <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.02em] md:text-[32px] lg:text-[40px]">
             Halaal dates, fresh fruit and staples, delivered across Malawi.
@@ -31,25 +107,14 @@ export function Hero() {
           </p>
           <a href="#products" className={`${pill} mt-6 bg-white text-brand hover:bg-sand`}>Shop Now</a>
         </div>
-        {n > 0 && (
-          <div className="grid h-[150px] grid-cols-5 grid-rows-2 gap-3 md:h-[300px]">
-            {items.map((p, i) => (
-              <Link key={p.id} to={`/product/${p.slug}`} aria-label={p.name} className={span(i)}>
-                <Img src={p.image_url} alt="" className={tile} />
-              </Link>
-            ))}
-          </div>
-        )}
+        {slides.length > 0 && <DealsCarousel slides={slides} />}
       </div>
     </section>
   );
 }
 
-export function SearchStrip({ q, onQuery, filter, onFilter, categories = [], hasDeals = false }) {
-  const pills = [
-    ...categories.map((c) => ({ label: c.name, value: c.slug })),
-    ...(hasDeals ? [{ label: 'Daily Deals', value: 'deals' }] : []),
-  ];
+export function SearchStrip({ q, onQuery, filter, onFilter, categories = [] }) {
+  const pills = [{ label: 'Daily Deals', value: 'deals' }, ...categories.map((c) => ({ label: c.name, value: c.slug }))];
   return (
     <div className="border-b border-line bg-cream">
       <div className="mx-auto flex max-w-[1280px] flex-col gap-3 px-4 py-3 md:flex-row md:items-center md:justify-center md:px-8">

@@ -4,6 +4,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import Img from '../components/Img';
 import { Notice, field, primaryBtn } from '../components/ui';
 import { money } from '../lib';
+import { useStore } from '../store';
 import { useApi } from './Auth';
 
 export function ProductsList() {
@@ -44,13 +45,61 @@ export function ProductsList() {
 }
 
 const EMPTY = { name: '', category_id: '', subtitle: '', description: '', origin: '', note: '', is_deal: false, is_active: true, variants: [{ label: '', price: '', stock: '' }] };
-const ORIGINS = ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Ntcheu'];
+const ORIGINS_FALLBACK = ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Ntcheu'];
+const LABEL_CHIPS = ['Each', '250g', '500g', '1kg', 'Pack', 'Dozen'];
+
+// Generates one row per size (and colour), so clothes and shoes do not have to be typed row by row.
+function QuickAdd({ onAdd }) {
+  const [sizes, setSizes] = useState('');
+  const [colours, setColours] = useState('');
+  const [price, setPrice] = useState('');
+  const [stock, setStock] = useState('1');
+  const list = (x) => x.split(',').map((t) => t.trim()).filter(Boolean);
+  const go = () => {
+    const ss = list(sizes);
+    const cs = list(colours);
+    const rows = [];
+    for (const c of cs.length ? cs : ['']) {
+      for (const sz of ss) rows.push({ label: c ? `${c}, size ${sz}` : `Size ${sz}`, price, stock });
+    }
+    onAdd(rows);
+    setSizes('');
+    setColours('');
+  };
+  return (
+    <div className="mt-5 rounded-lg border border-line bg-cream p-4">
+      <p className="text-[13px] font-semibold">Add several sizes at once (clothes, shoes)</p>
+      <p className="mt-1 text-[12px] text-muted">Type the sizes, and the colours if you have them, separated by commas. Every size and colour combination becomes its own row, which you can then edit.</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <input aria-label="Sizes" placeholder="Sizes, for example 7, 8, 9" value={sizes} onChange={(e) => setSizes(e.target.value)} className={field} />
+        <input aria-label="Colours" placeholder="Colours (optional), for example Black, White" value={colours} onChange={(e) => setColours(e.target.value)} className={field} />
+        <input aria-label="Price for each" type="number" min="0" step="1" inputMode="numeric" placeholder="Price for each (MK)" value={price} onChange={(e) => setPrice(e.target.value)} className={field} />
+        <input aria-label="Stock for each" type="number" min="0" step="1" inputMode="numeric" placeholder="Stock for each" value={stock} onChange={(e) => setStock(e.target.value)} className={field} />
+      </div>
+      <button type="button" onClick={go} disabled={!list(sizes).length} className={`${primaryBtn} mt-3`}>Add rows</button>
+    </div>
+  );
+}
+
+function checkOptions(vs) {
+  if (!vs.length) return 'Add at least one option with a price and stock.';
+  for (let i = 0; i < vs.length; i++) {
+    const v = vs[i];
+    const n = i + 1;
+    if (!v.label.trim()) return `Option ${n}: enter a label, for example 1kg or Size 42.`;
+    if (v.price === '' || !(Number(v.price) > 0)) return `Option ${n} (${v.label}): enter a price above 0.`;
+    if (v.stock === '' || !Number.isInteger(Number(v.stock)) || Number(v.stock) < 0) return `Option ${n} (${v.label}): enter how many you have in stock (0 or more, whole numbers).`;
+  }
+  return '';
+}
 const Label = ({ htmlFor, children }) => <label htmlFor={htmlFor} className="mb-1 block text-[13px] font-semibold">{children}</label>;
 
 export function ProductForm() {
   const { id } = useParams();
   const isNew = !id;
   const api = useApi();
+  const { shop } = useStore();
+  const origins = shop.cities.filter((c) => c !== 'Other');
   const nav = useNavigate();
   const [cats, setCats] = useState([]);
   const [p, setP] = useState(EMPTY);
@@ -58,6 +107,7 @@ export function ProductForm() {
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const originList = [...new Set([...(origins.length ? origins : ORIGINS_FALLBACK), p.origin].filter(Boolean))];
 
   const load = () =>
     api('GET', `/products/${id}`)
@@ -70,16 +120,25 @@ export function ProductForm() {
   }, [id]);
 
   const set = (k) => (e) => setP({ ...p, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const addRows = (rows) =>
+    setP((cur) => {
+      const keep = cur.variants.filter((v) => v.label || v.price !== '' || v.stock !== '');
+      const have = new Set(keep.map((v) => v.label.toLowerCase()));
+      return { ...cur, variants: [...keep, ...rows.filter((r) => !have.has(r.label.toLowerCase()))] };
+    });
   const setV = (i, k, val) => setP({ ...p, variants: p.variants.map((v, n) => (n === i ? { ...v, [k]: val } : v)) });
 
   const save = async (e) => {
     e.preventDefault();
-    setBusy(true); setErr(''); setMsg('');
+    setErr(''); setMsg('');
+    const problem = checkOptions(p.variants);
+    if (problem) return setErr(problem);
+    setBusy(true);
     try {
       const body = {
         ...p,
         category_id: Number(p.category_id),
-        variants: p.variants.map((v) => ({ id: v.id, label: v.label, price: v.price === '' ? NaN : Number(v.price), stock: v.stock === '' ? NaN : Number(v.stock) })),
+        variants: p.variants.map((v) => ({ id: v.id, label: v.label, price: v.price === '' ? null : Number(v.price), stock: v.stock === '' ? null : Number(v.stock) })),
       };
       if (isNew) {
         const { id: newId } = await api('POST', '/products', body);
@@ -130,9 +189,12 @@ export function ProductForm() {
               </select>
             </div>
             <div>
-              <Label htmlFor="o">Stock is held in</Label>
-              <input id="o" required list="origins" value={p.origin} onChange={set('origin')} className={field} />
-              <datalist id="origins">{ORIGINS.map((o) => <option key={o} value={o} />)}</datalist>
+              <Label htmlFor="o">Where is the stock kept?</Label>
+              <select id="o" required value={p.origin} onChange={set('origin')} className={field}>
+                <option value="">Choose a town</option>
+                {originList.map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+              <p className="mt-1 text-[12px] text-muted">Pick the town. Stock in Kanjedza counts as Blantyre. This decides the delivery rules.</p>
             </div>
             <div className="sm:col-span-2"><Label htmlFor="s">Short line under the name</Label><input id="s" value={p.subtitle} onChange={set('subtitle')} className={field} /></div>
             <div className="sm:col-span-2"><Label htmlFor="d">Description</Label><textarea id="d" rows={4} value={p.description} onChange={set('description')} className={field} /></div>
@@ -142,22 +204,31 @@ export function ProductForm() {
           </section>
 
           <section className="rounded-xl border border-line bg-white p-5">
-            <h2 className="text-[16px] font-bold">Sizes, prices and stock</h2>
-            <div className="mt-3 space-y-3">
+            <h2 className="text-[16px] font-bold">Options, prices and stock</h2>
+            <p className="mt-1 text-[13px] text-muted">Food: one row per weight or pack, like 500g or 1kg. Clothes and shoes: one row per size (and colour). A single item: one row called Each.</p>
+            <div className="mt-4 space-y-3">
               {p.variants.map((v, i) => (
-                <div key={i} className="grid grid-cols-[1fr_110px_90px_auto] items-center gap-2">
-                  <input aria-label="Size or option" placeholder="500g" value={v.label} onChange={(e) => setV(i, 'label', e.target.value)} className={field} />
-                  <input aria-label="Price in MK" placeholder="Price" type="number" min="0" step="1" value={v.price} onChange={(e) => setV(i, 'price', e.target.value)} className={field} />
-                  <input aria-label="Stock" placeholder="Stock" type="number" min="0" step="1" value={v.stock} onChange={(e) => setV(i, 'stock', e.target.value)} className={field} />
-                  <button type="button" aria-label="Remove option" disabled={p.variants.length === 1} onClick={() => setP({ ...p, variants: p.variants.filter((_, n) => n !== i) })} className="grid h-10 w-10 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-30">
+                <div key={i} className="grid grid-cols-2 items-center gap-2 sm:grid-cols-[1fr_120px_90px_auto]">
+                  <input aria-label={`Option ${i + 1} label`} list="labels" placeholder="1kg, Each, Size 42" value={v.label} onChange={(e) => setV(i, 'label', e.target.value)} className={`${field} col-span-2 sm:col-span-1`} />
+                  <input aria-label={`Option ${i + 1} price in MK`} placeholder="Price (MK)" type="number" min="0" step="1" inputMode="numeric" value={v.price} onChange={(e) => setV(i, 'price', e.target.value)} className={field} />
+                  <input aria-label={`Option ${i + 1} stock`} placeholder="Stock" type="number" min="0" step="1" inputMode="numeric" value={v.stock} onChange={(e) => setV(i, 'stock', e.target.value)} className={field} />
+                  <button type="button" aria-label={`Remove option ${i + 1}`} disabled={p.variants.length === 1} onClick={() => setP({ ...p, variants: p.variants.filter((_, n) => n !== i) })} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink disabled:opacity-30">
                     <Trash2 size={18} strokeWidth={1.75} />
                   </button>
                 </div>
               ))}
             </div>
-            <button type="button" onClick={() => setP({ ...p, variants: [...p.variants, { label: '', price: '', stock: '' }] })} className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-brand">
-              <Plus size={14} strokeWidth={2} /> Add another size
-            </button>
+            <datalist id="labels">{LABEL_CHIPS.map((l) => <option key={l} value={l} />)}</datalist>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <span className="text-[13px] text-muted">Add a row:</span>
+              {LABEL_CHIPS.map((l) => (
+                <button key={l} type="button" onClick={() => addRows([{ label: l, price: '', stock: '' }])} className="min-h-11 rounded-full border border-line-strong px-4 text-[13px] font-semibold hover:border-brand">{l}</button>
+              ))}
+              <button type="button" onClick={() => setP({ ...p, variants: [...p.variants, { label: '', price: '', stock: '' }] })} className="inline-flex min-h-11 items-center gap-1 px-2 text-[13px] font-semibold text-brand">
+                <Plus size={14} strokeWidth={2} /> Blank row
+              </button>
+            </div>
+            <QuickAdd onAdd={addRows} />
           </section>
         </div>
 

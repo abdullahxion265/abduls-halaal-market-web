@@ -44,11 +44,11 @@ function IconLink({ to, label, count = 0, children }) {
 }
 
 export default function Header() {
-  const { count, wished, shop } = useStore();
+  const { count, wished } = useStore();
   const [open, setOpen] = useState(false);
   const links = [
     { label: 'Categories', to: '/#categories' },
-    ...(shop.hasDeals ? [{ label: 'Deals', to: '/?c=deals#products' }] : []),
+    { label: 'Deals', to: '/?c=deals#products' },
     { label: 'New Arrivals', to: '/#products' },
     { label: 'Track Order', to: '/track' },
   ];

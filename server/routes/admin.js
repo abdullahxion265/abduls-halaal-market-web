@@ -5,6 +5,7 @@ import pool from '../db.js';
 import { signToken, requireAdmin } from '../auth.js';
 import { uploadMw, saveImage, removeImage } from '../upload.js';
 import { wrap, HttpError } from '../util.js';
+import { CITIES } from '../delivery.js';
 
 const r = Router();
 const STATUSES = ['pending', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'];
@@ -185,18 +186,30 @@ function parseProduct(b = {}) {
   const category_id = Number(b.category_id);
   if (name.length < 2) throw new HttpError('Enter the product name.');
   if (!category_id) throw new HttpError('Choose a category.');
-  if (!origin) throw new HttpError('Enter where the stock is held, for example Blantyre.');
+  const ORIGINS = CITIES.filter((c) => c !== 'Other');
+  if (!ORIGINS.includes(origin)) throw new HttpError(`Choose the town where the stock is kept: ${ORIGINS.join(', ')}. Stock in Kanjedza counts as Blantyre.`);
   const raw = Array.isArray(b.variants) ? b.variants : [];
-  if (!raw.length || raw.length > 20) throw new HttpError('Add at least one size or price option.');
-  const variants = raw.map((v) => {
+  if (!raw.length) throw new HttpError('Add at least one option with a price and stock, for example 1kg, Each, or Size 42.');
+  if (raw.length > 60) throw new HttpError('A product can have up to 60 options.');
+  const blank = (x) => x === null || x === undefined || String(x).trim() === '';
+  const variants = raw.map((v, i) => {
+    const n = i + 1;
     const label = String(v.label || '').trim().slice(0, 60);
-    const price = Number(v.price);
-    const stock = Math.floor(Number(v.stock));
-    if (!label || !(price >= 0) || !(stock >= 0)) {
-      throw new HttpError('Each option needs a label, a price and a stock number.');
+    if (!label) throw new HttpError(`Option ${n}: enter a label, for example 1kg or Size 42.`);
+    const price = blank(v.price) ? NaN : Number(v.price);
+    if (!(price > 0)) throw new HttpError(`Option ${n} (${label}): enter a price above 0.`);
+    const stock = blank(v.stock) ? NaN : Number(v.stock);
+    if (!Number.isInteger(stock) || stock < 0) {
+      throw new HttpError(`Option ${n} (${label}): enter how many you have in stock (0 or more, whole numbers).`);
     }
     return { id: Number(v.id) || 0, label, price, stock };
   });
+  const seen = new Set();
+  for (const v of variants) {
+    const k = v.label.toLowerCase();
+    if (seen.has(k)) throw new HttpError(`Two options are both called "${v.label}". Give each option its own label.`);
+    seen.add(k);
+  }
   return {
     name: name.slice(0, 150),
     origin,
@@ -285,6 +298,9 @@ r.post('/products/:id/images', uploadMw('images', 6), wrap(async (req, res) => {
   const [[p]] = await pool.query('SELECT id, image_url FROM products WHERE id = ?', [req.params.id]);
   if (!p) throw new HttpError('Product not found.', 404);
   if (!req.files?.length) throw new HttpError('Choose at least one image.');
+  // A missing or starter-file main image is replaced by the first real upload.
+  const placeholder = !p.image_url || p.image_url.startsWith('/products/');
+  if (placeholder) await pool.query("DELETE FROM product_images WHERE product_id = ? AND url LIKE '/products/%'", [p.id]);
   const [[{ m }]] = await pool.query('SELECT COALESCE(MAX(sort), -1) AS m FROM product_images WHERE product_id = ?', [p.id]);
   let sort = m;
   let first = null;
@@ -293,7 +309,7 @@ r.post('/products/:id/images', uploadMw('images', 6), wrap(async (req, res) => {
     await pool.query('INSERT INTO product_images (product_id, url, sort) VALUES (?,?,?)', [p.id, url, ++sort]);
     first ||= url;
   }
-  if (!p.image_url) await pool.query('UPDATE products SET image_url = ? WHERE id = ?', [first, p.id]);
+  if (placeholder) await pool.query('UPDATE products SET image_url = ? WHERE id = ?', [first, p.id]);
   res.status(201).json({ ok: true });
 }));
 

@@ -37,7 +37,7 @@ Sign in at http://localhost:5173/admin with the account you created. From there:
 - Products: add or edit products, sizes, prices, stock, hide a product, mark deals, upload photos (resized and compressed automatically).
 - Categories: add, rename, change image, delete (only when empty).
 
-Upgrading without losing orders: run `db/migrations/phase3.sql` (from Phase 2) and then `db/migrations/batch1.sql` in phpMyAdmin instead of `schema.sql`.
+Load the product list into an existing database with `db/migrations/seed_products.sql` (safe to repeat). Upgrading without losing orders: run `db/migrations/phase3.sql` (from Phase 2) and then `db/migrations/batch1.sql` in phpMyAdmin instead of `schema.sql`.
 
 ## Order emails and WhatsApp
 
@@ -46,7 +46,8 @@ Fill `SMTP_*` and `ORDER_NOTIFY_EMAIL` in `server/.env` to get an email on every
 ## Your setup checklist
 
 - Logo: `client/public/logo.png` (transparent PNG, light colours for the green header).
-- Product photos: upload them in the admin panel (the starter files in `client/public/products/` are only used until you do).
+- Product photos: in the admin panel open a product and use Add photos. Until a product has a photo, it shows a placeholder tile.
+- Stock: the starter catalogue uses placeholder stock numbers. Set the real stock in the admin panel before you go live.
 - Payment numbers and account name: `server/.env` (PAY_AIRTEL, PAY_MPAMBA, PAY_ACCOUNT_NAME).
 - Prices and stock: manage them in the admin panel.
 
@@ -76,7 +77,7 @@ Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`. In
 - Mobile money orders not paid within `UNPAID_HOURS` (default 24, set in `server/.env`) are cancelled automatically and the stock returns. Orders where the customer already sent a payment reference are never auto-cancelled; you verify those. One phone number can have at most 3 unpaid orders open at a time.
 - Transport is confirmed with each customer by phone or WhatsApp before dispatch. Record the agreed amount on the order in the admin ("Transport cost confirmed") and the customer sees it on their order page. If you know typical costs, fill `ESTIMATES` in `server/delivery.js` to show a range at checkout.
 - Carts re-check prices and stock against the shop whenever the cart or checkout opens.
-- The home page hero shows your newest products with photos, so it updates itself as you add products.
+- The home page hero has a swipeable carousel of up to 3 items: products you tick "Daily deal" in the admin come first, then the newest products. Untick "Daily deal" when the offer ends. The Daily Deals filter and the Deals link are always shown; with no deals they show a friendly empty message.
 
 ## Production extras
 

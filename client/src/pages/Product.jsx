@@ -81,7 +81,7 @@ export default function Product() {
 
           {p.variants.length > 1 && (
             <div className="mt-5">
-              <p className="text-[13px] font-semibold">Size</p>
+              <p className="text-[13px] font-semibold">Choose an option</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {p.variants.map((x) => (
                   <button

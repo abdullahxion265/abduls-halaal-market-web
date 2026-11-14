@@ -26,6 +26,7 @@ export function Card({ p }) {
   const single = p.variants.length === 1 ? p.variants[0] : null;
   const inStock = p.variants.some((v) => v.stock > 0);
   const from = p.variants.length ? Math.min(...p.variants.map((v) => v.price)) : 0;
+  const to = p.variants.length ? Math.max(...p.variants.map((v) => v.price)) : 0;
   const isWished = wished.has(p.id);
 
   const onAdd = () => {
@@ -62,7 +63,7 @@ export function Card({ p }) {
       <p className="text-[12px] text-muted">{p.subtitle}</p>
       <div className="mt-auto pt-3">
         <span className="text-[14px] font-bold text-brand">
-          {p.variants.length > 1 ? 'From ' : ''}{money(from)}
+          {to > from ? 'From ' : ''}{money(from)}
         </span>
         <button
           disabled={!inStock}
@@ -94,7 +95,7 @@ function FilterBar({ sort, min, max, onFilter }) {
   );
 }
 
-export default function ProductGrid({ title, items, total, page, pageSize, loading, error, onPage, sort, min, max, onFilter }) {
+export default function ProductGrid({ title, items, total, page, pageSize, loading, error, onPage, sort, min, max, onFilter, empty }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
     <section id="products" className="mt-8 scroll-mt-20">
@@ -118,7 +119,7 @@ export default function ProductGrid({ title, items, total, page, pageSize, loadi
         <p className="mt-5 rounded-xl border border-line bg-white p-6 text-[14px] text-muted">{error}</p>
       ) : !loading && items.length === 0 ? (
         <p className="mt-5 rounded-xl border border-line bg-white p-6 text-[14px] text-muted">
-          No products match. Clear the search or pick another category.
+          {empty || 'No products match. Clear the search or pick another category.'}
         </p>
       ) : (
         <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 lg:grid-cols-4">
