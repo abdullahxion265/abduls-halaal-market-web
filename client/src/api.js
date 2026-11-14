@@ -33,3 +33,5 @@ export function getProducts({ filter = 'all', q, limit, offset, ids, sort, min, 
   else if (filter !== 'all') p.set('category', filter);
   return request('GET', `/api/products?${p}`);
 }
+
+export const getVariants = (ids) => request('GET', `/api/variants?ids=${ids.join(',')}`);

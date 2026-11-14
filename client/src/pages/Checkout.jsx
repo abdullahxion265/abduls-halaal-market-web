@@ -7,7 +7,7 @@ import { money, rememberOrder } from '../lib';
 import { track } from '../pixel';
 
 export default function Checkout() {
-  const { items, subtotal, clear, shop } = useStore();
+  const { items, subtotal, clear, shop, refresh, notice, dismissNotice } = useStore();
   const nav = useNavigate();
   const [f, setF] = useState({ name: '', phone: '', email: '', city: '', address: '', notes: '' });
   const [pay, setPay] = useState('mobile_money');
@@ -22,6 +22,8 @@ export default function Checkout() {
     if (!f.city) return setLines([]);
     getDelivery(f.city, origins).then(setLines).catch(() => setLines([]));
   }, [f.city, origins]);
+
+  useEffect(() => { refresh(); }, []);
 
   useEffect(() => {
     if (items.length) track('InitiateCheckout', { value: subtotal, currency: 'MWK', num_items: items.length });
@@ -70,6 +72,7 @@ export default function Checkout() {
   return (
     <Page>
       <h1 className="text-[22px] font-bold md:text-[28px]">Checkout</h1>
+      {notice && <Notice>{notice} <button onClick={dismissNotice} className="font-semibold text-brand underline">Dismiss</button></Notice>}
       <form onSubmit={submit} className="mt-6 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="space-y-8">
           <section>
@@ -106,7 +109,7 @@ export default function Checkout() {
             <div className="mt-4 grid gap-3">
               <label className={radio(pay === 'mobile_money', false)}>
                 <input type="radio" name="pay" checked={pay === 'mobile_money'} onChange={() => setPay('mobile_money')} className="mt-1 accent-[var(--color-brand)]" />
-                <span><span className="block text-[14px] font-semibold">Mobile money</span><span className="text-[13px] text-muted">Airtel Money or TNM Mpamba. You get the number to pay on the next screen.</span></span>
+                <span><span className="block text-[14px] font-semibold">Mobile money</span><span className="text-[13px] text-muted">{`Airtel Money or TNM Mpamba. You get the number to pay on the next screen. Unpaid orders are cancelled after ${shop.unpaidHours} hours.`}</span></span>
               </label>
               <label className={radio(pay === 'cod', !codOk)}>
                 <input type="radio" name="pay" disabled={!codOk} checked={pay === 'cod'} onChange={() => setPay('cod')} className="mt-1 accent-[var(--color-brand)]" />
@@ -129,7 +132,7 @@ export default function Checkout() {
           <div className="mt-3 flex justify-between border-t border-line pt-3 text-[15px]">
             <span>Total</span><span className="font-bold text-brand">{money(subtotal)}</span>
           </div>
-          <p className="mt-2 text-[12px] text-muted">Transport or courier costs are extra and paid by you.</p>
+          <p className="mt-3 rounded-lg bg-sand p-3 text-[12px]">Transport is not included in this total. We confirm the exact transport cost with you by phone or WhatsApp before we dispatch.</p>
           {err && <Notice tone="error">{err}</Notice>}
           <button type="submit" disabled={busy} className={`${primaryBtn} mt-5 w-full`}>{busy ? 'Placing order' : 'Place order'}</button>
         </aside>

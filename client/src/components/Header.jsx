@@ -13,7 +13,11 @@ function Brand() {
   const [logo, setLogo] = useState(true);
   return (
     <Link to="/" aria-label="Abdul's Halaal Market home" className="flex items-center gap-2 text-white">
-      {logo && <img src="/logo.png" alt="" onError={() => setLogo(false)} className="h-8 w-auto" />}
+      {logo && (
+        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-white p-1">
+          <img src="/logo.png" alt="" onError={() => setLogo(false)} className="h-full w-full object-contain" />
+        </span>
+      )}
       <span className="text-[18px] font-bold tracking-[-0.02em] md:text-[20px]">
         <span className="hidden sm:inline">Abdul's Halaal Market</span>
         <span className="sm:hidden">Halaal Market</span>
@@ -27,7 +31,7 @@ function IconLink({ to, label, count = 0, children }) {
     <Link
       to={to}
       aria-label={label}
-      className="relative grid h-10 w-10 place-items-center rounded-full text-white transition-colors duration-150 hover:bg-brand-hover"
+      className="relative grid h-11 w-11 place-items-center rounded-full text-white transition-colors duration-150 hover:bg-brand-hover"
     >
       {children}
       {count > 0 && (
@@ -56,7 +60,7 @@ export default function Header() {
           <button
             aria-label="Open menu"
             onClick={() => setOpen(true)}
-            className="-ml-2 grid h-10 w-10 place-items-center rounded-full text-white hover:bg-brand-hover md:hidden"
+            className="-ml-2.5 grid h-11 w-11 place-items-center rounded-full text-white hover:bg-brand-hover md:hidden"
           >
             <TwoLineMenu />
           </button>
@@ -88,7 +92,7 @@ export default function Header() {
         >
           <div className="flex h-8 items-center justify-between">
             <Brand />
-            <button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-10 w-10 place-items-center rounded-full text-white hover:bg-brand-hover">
+            <button aria-label="Close menu" onClick={() => setOpen(false)} className="grid h-11 w-11 place-items-center rounded-full text-white hover:bg-brand-hover">
               <X size={20} strokeWidth={1.75} />
             </button>
           </div>

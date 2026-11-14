@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Hero, SearchStrip, Promo, Categories } from '../components/Sections';
+import { Hero, SearchStrip, Categories, TrustStrip } from '../components/Sections';
 import ProductGrid from '../components/Products';
 import { getCategories, getProducts } from '../api';
 import { useStore } from '../store';
@@ -74,8 +74,6 @@ export default function Home() {
         hasDeals={shop.hasDeals}
       />
       <div className="mx-auto max-w-[1280px] px-4 md:px-8">
-        <Promo />
-        <Categories categories={categories} onPick={pickCategory} />
         <ProductGrid
           title={title}
           items={data.items}
@@ -90,6 +88,8 @@ export default function Home() {
           max={max}
           onFilter={(patch) => setParams({ ...patch, p: '' })}
         />
+        <Categories categories={categories} onPick={pickCategory} />
+        <div className="pb-16"><TrustStrip /></div>
       </div>
     </>
   );

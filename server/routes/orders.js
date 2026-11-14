@@ -34,6 +34,16 @@ r.post('/', wrap(async (req, res) => {
   if (!['cod', 'mobile_money'].includes(paymentMethod)) throw new HttpError('Choose a payment method.');
   if (!Array.isArray(items) || !items.length) throw new HttpError('Your cart is empty.');
 
+  if (paymentMethod === 'mobile_money') {
+    const [[{ open }]] = await pool.query(
+      "SELECT COUNT(*) AS open FROM orders WHERE RIGHT(phone, 9) = ? AND status = 'pending' AND payment_method = 'mobile_money' AND payment_status = 'unpaid'",
+      [phone.slice(-9)]
+    );
+    if (open >= 3) {
+      throw new HttpError('You already have unpaid orders waiting for payment. Please pay for them, or wait for them to expire, before placing another.');
+    }
+  }
+
   const qtyById = new Map();
   for (const it of items) {
     const id = Number(it.variantId);
@@ -114,6 +124,7 @@ r.post('/:orderNo/payment', wrap(async (req, res) => {
   const { phone, provider, reference } = req.body || {};
   const o = await findOrder(req.params.orderNo.toUpperCase(), phone);
   if (!o) return res.status(404).json({ error: 'No order found for that order number and phone.' });
+  if (o.status === 'cancelled') throw new HttpError('This order was cancelled. Please place a new order.');
   if (o.payment_method !== 'mobile_money' || o.payment_status === 'paid') {
     throw new HttpError('Payment cannot be updated for this order.');
   }

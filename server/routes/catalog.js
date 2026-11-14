@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import pool from '../db.js';
-import { CITIES, deliveryFor } from '../delivery.js';
+import { CITIES, UNPAID_HOURS, deliveryFor } from '../delivery.js';
 import { wrap } from '../util.js';
 
 const r = Router();
@@ -24,6 +24,7 @@ r.get('/config', wrap(async (_req, res) => {
   res.json({
     name: "Abdul's Halaal Market",
     cities: CITIES,
+    unpaidHours: UNPAID_HOURS,
     hasDeals: !!d,
     airtel: process.env.PAY_AIRTEL || '',
     mpamba: process.env.PAY_MPAMBA || '',
@@ -84,6 +85,18 @@ r.get('/products/:slug', wrap(async (req, res) => {
   if (!p) return res.status(404).json({ error: 'Product not found' });
   const [imgs] = await pool.query('SELECT url FROM product_images WHERE product_id = ? ORDER BY sort, id', [p.id]);
   res.json({ ...(await withVariants([p]))[0], images: imgs.map((i) => i.url) });
+}));
+
+// Live price and stock for the items in a cart. Missing ids are no longer for sale.
+r.get('/variants', wrap(async (req, res) => {
+  const ids = String(req.query.ids || '').split(',').map(Number).filter(Boolean).slice(0, 50);
+  if (!ids.length) return res.json([]);
+  const [rows] = await pool.query(
+    `SELECT v.id, v.price, v.stock FROM product_variants v
+     JOIN products p ON p.id = v.product_id WHERE v.id IN (?) AND p.is_active = 1`,
+    [ids]
+  );
+  res.json(rows.map((r) => ({ id: r.id, price: Number(r.price), stock: r.stock })));
 }));
 
 r.get('/delivery', wrap(async (req, res) => {

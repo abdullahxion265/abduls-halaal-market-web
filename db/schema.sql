@@ -75,6 +75,8 @@ CREATE TABLE orders (
   payment_ref VARCHAR(60),
   payment_status ENUM('unpaid','pending','paid') NOT NULL DEFAULT 'unpaid',
   status ENUM('pending','confirmed','packed','out_for_delivery','delivered','cancelled') NOT NULL DEFAULT 'pending',
+  cancel_note VARCHAR(100),
+  transport_fee DECIMAL(12,2),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_phone (phone)
 );

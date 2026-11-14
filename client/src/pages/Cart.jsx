@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Trash2 } from 'lucide-react';
 import Img from '../components/Img';
@@ -6,11 +7,13 @@ import { useStore } from '../store';
 import { money } from '../lib';
 
 export default function Cart() {
-  const { items, setQty, remove, subtotal } = useStore();
+  const { items, setQty, remove, subtotal, refresh, notice, dismissNotice } = useStore();
+  useEffect(() => { refresh(); }, []);
 
   return (
     <Page>
       <h1 className="text-[22px] font-bold md:text-[28px]">Your cart</h1>
+      {notice && <Notice>{notice} <button onClick={dismissNotice} className="font-semibold text-brand underline">Dismiss</button></Notice>}
       {!items.length ? (
         <Notice>Your cart is empty. <Link to="/" className="font-semibold text-brand underline">Browse products</Link></Notice>
       ) : (
@@ -32,7 +35,7 @@ export default function Cart() {
                   </div>
                   <div className="flex items-center justify-between">
                     <Stepper value={i.qty} max={i.stock ?? 99} onChange={(n) => setQty(i.variantId, n)} />
-                    <button aria-label={`Remove ${i.name} from cart`} onClick={() => remove(i.variantId)} className="grid h-9 w-9 place-items-center rounded-full text-muted hover:text-ink">
+                    <button aria-label={`Remove ${i.name} from cart`} onClick={() => remove(i.variantId)} className="grid h-11 w-11 place-items-center rounded-full text-muted hover:text-ink">
                       <Trash2 size={18} strokeWidth={1.75} />
                     </button>
                   </div>
@@ -47,7 +50,7 @@ export default function Cart() {
               <span className="font-bold">{money(subtotal)}</span>
             </div>
             <p className="mt-3 text-[12px] text-muted">
-              Transport or courier costs are not included. You pay them separately; the checkout shows how it works for your location.
+              Transport is not included. We confirm the transport cost with you by phone or WhatsApp before dispatch.
             </p>
             <Link to="/checkout" className={`${primaryBtn} mt-5 w-full`}>Go to checkout</Link>
           </aside>

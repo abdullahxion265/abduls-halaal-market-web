@@ -96,7 +96,7 @@ r.get('/orders/:id', wrap(async (req, res) => {
 }));
 
 r.patch('/orders/:id', wrap(async (req, res) => {
-  const { status, payment_status } = req.body || {};
+  const { status, payment_status, transport_fee } = req.body || {};
   await tx(async (conn) => {
     const [[o]] = await conn.query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [req.params.id]);
     if (!o) throw new HttpError('Order not found.', 404);
@@ -120,6 +120,12 @@ r.patch('/orders/:id', wrap(async (req, res) => {
       if (!PAYMENTS.includes(payment_status)) throw new HttpError('Invalid payment status.');
       sets.push('payment_status = ?');
       vals.push(payment_status);
+    }
+    if (transport_fee !== undefined) {
+      const fee = transport_fee === null || transport_fee === '' ? null : Number(transport_fee);
+      if (fee !== null && !(fee >= 0)) throw new HttpError('Enter the transport cost as a number.');
+      sets.push('transport_fee = ?');
+      vals.push(fee);
     }
     if (sets.length) await conn.query(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`, [...vals, o.id]);
   });

@@ -88,20 +88,21 @@ export function OrderDetail() {
   const [o, setO] = useState(null);
   const [status, setStatus] = useState('');
   const [payment, setPayment] = useState('');
+  const [fee, setFee] = useState('');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
   const load = () =>
     api('GET', `/orders/${id}`)
-      .then((d) => { setO(d); setStatus(d.status); setPayment(d.payment_status); })
+      .then((d) => { setO(d); setStatus(d.status); setPayment(d.payment_status); setFee(d.transport_fee == null ? '' : String(Number(d.transport_fee))); })
       .catch((e) => setErr(e.message));
   useEffect(() => { load(); }, [id]);
 
   const save = async () => {
     setBusy(true); setMsg(''); setErr('');
     try {
-      await api('PATCH', `/orders/${id}`, { status, payment_status: payment });
+      await api('PATCH', `/orders/${id}`, { status, payment_status: payment, transport_fee: fee === '' ? null : Number(fee) });
       await load();
       setMsg('Saved.');
     } catch (e) {
@@ -175,6 +176,12 @@ export function OrderDetail() {
             </select>
             {status === 'cancelled' && !cancelled && <p className="mt-1 text-[12px] text-muted">Cancelling returns the items to stock. This cannot be undone.</p>}
             {cancelled && <p className="mt-1 text-[12px] text-muted">Cancelled orders cannot be reopened.</p>}
+          </div>
+          {o.cancel_note && <p className="text-[12px] text-muted">{o.cancel_note}</p>}
+          <div>
+            <label htmlFor="tf" className="mb-1 block text-[13px] font-semibold">Transport cost confirmed with customer (MK)</label>
+            <input id="tf" type="number" min="0" step="1" inputMode="numeric" value={fee} onChange={(e) => setFee(e.target.value)} placeholder="Not set yet" className={field} />
+            <p className="mt-1 text-[12px] text-muted">Shown to the customer on their order page.</p>
           </div>
           <button disabled={busy} onClick={save} className={`${primaryBtn} w-full`}>{busy ? 'Saving' : 'Save changes'}</button>
           {msg && <p className="text-[13px] font-semibold text-brand" role="status">{msg}</p>}

@@ -37,7 +37,7 @@ Sign in at http://localhost:5173/admin with the account you created. From there:
 - Products: add or edit products, sizes, prices, stock, hide a product, mark deals, upload photos (resized and compressed automatically).
 - Categories: add, rename, change image, delete (only when empty).
 
-Upgrading a Phase 2 database without losing orders: run `db/migrations/phase3.sql` in phpMyAdmin instead of `schema.sql`.
+Upgrading without losing orders: run `db/migrations/phase3.sql` (from Phase 2) and then `db/migrations/batch1.sql` in phpMyAdmin instead of `schema.sql`.
 
 ## Order emails and WhatsApp
 
@@ -70,6 +70,13 @@ Fill `SMTP_*` and `ORDER_NOTIFY_EMAIL` in `server/.env` to get an email on every
 ## Deploy
 
 Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`. In production one Node process serves the API, uploaded photos and the built website, and fills in Facebook link-preview tags for product pages.
+
+## Unpaid orders and transport
+
+- Mobile money orders not paid within `UNPAID_HOURS` (default 24, set in `server/.env`) are cancelled automatically and the stock returns. Orders where the customer already sent a payment reference are never auto-cancelled; you verify those. One phone number can have at most 3 unpaid orders open at a time.
+- Transport is confirmed with each customer by phone or WhatsApp before dispatch. Record the agreed amount on the order in the admin ("Transport cost confirmed") and the customer sees it on their order page. If you know typical costs, fill `ESTIMATES` in `server/delivery.js` to show a range at checkout.
+- Carts re-check prices and stock against the shop whenever the cart or checkout opens.
+- The home page hero shows your newest products with photos, so it updates itself as you add products.
 
 ## Production extras
 

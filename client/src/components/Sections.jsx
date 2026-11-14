@@ -1,27 +1,45 @@
-import { Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MapPin, Search, Smartphone, Truck } from 'lucide-react';
 import Img from './Img';
-import { IMG } from '../images';
+import { getProducts } from '../api';
 
-const pill = 'inline-flex rounded-full px-6 py-2.5 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
+const pill = 'inline-flex min-h-11 items-center rounded-full px-6 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
 
+// The hero shows your newest products with photos, so it updates itself when you add products in the admin.
 export function Hero() {
-  const [a, b, c] = IMG.hero;
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    getProducts({ limit: 6, offset: 0 })
+      .then((d) => setItems(d.items.filter((p) => p.image_url).slice(0, 3)))
+      .catch(() => {});
+  }, []);
+  const n = items.length;
   const tile = 'h-full w-full rounded-2xl shadow-[0_12px_28px_rgba(0,0,0,0.22)]';
+  const span = (i) =>
+    i === 0 ? (n === 1 ? 'col-span-5 row-span-2' : 'col-span-3 row-span-2') : n === 2 ? 'col-span-2 row-span-2' : 'col-span-2';
+
   return (
     <section className="bg-brand">
       <div className="mx-auto grid min-h-[360px] max-w-[1280px] items-center gap-8 px-4 py-10 md:grid-cols-[55fr_45fr] md:px-8 md:py-0">
         <div className="text-white">
           <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.02em] md:text-[32px] lg:text-[40px]">
-            Shop Everything for Everyone.
+            Halaal dates, fresh fruit and staples, delivered across Malawi.
           </h1>
-          <p className="mt-3 text-[15px] text-white/85">Find Your Favorites Here.</p>
+          <p className="mt-3 max-w-md text-[15px] text-white/85">
+            Order online and pay by mobile money, or cash on delivery in Blantyre.
+          </p>
           <a href="#products" className={`${pill} mt-6 bg-white text-brand hover:bg-sand`}>Shop Now</a>
         </div>
-        <div className="grid h-[240px] grid-cols-5 grid-rows-2 gap-3 md:h-[300px]">
-          <div className="col-span-3 row-span-2"><Img {...a} className={tile} /></div>
-          <div className="col-span-2"><Img {...b} className={tile} /></div>
-          <div className="col-span-2"><Img {...c} className={tile} /></div>
-        </div>
+        {n > 0 && (
+          <div className="grid h-[150px] grid-cols-5 grid-rows-2 gap-3 md:h-[300px]">
+            {items.map((p, i) => (
+              <Link key={p.id} to={`/product/${p.slug}`} aria-label={p.name} className={span(i)}>
+                <Img src={p.image_url} alt="" className={tile} />
+              </Link>
+            ))}
+          </div>
+        )}
       </div>
     </section>
   );
@@ -43,7 +61,7 @@ export function SearchStrip({ q, onQuery, filter, onFilter, categories = [], has
             onChange={(e) => onQuery(e.target.value)}
             placeholder="Search products"
             aria-label="Search products"
-            className="w-full rounded-full border border-line bg-white py-2 pl-10 pr-4 text-[14px] outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
+            className="min-h-11 w-full rounded-full border border-line bg-white py-2 pl-10 pr-4 text-[14px] outline-none placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </label>
         <div className="no-scrollbar flex gap-2 overflow-x-auto">
@@ -54,7 +72,7 @@ export function SearchStrip({ q, onQuery, filter, onFilter, categories = [], has
                 key={p.value}
                 aria-pressed={active}
                 onClick={() => onFilter(active ? 'all' : p.value)}
-                className={`shrink-0 rounded-full border px-4 py-1.5 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150 ${
+                className={`min-h-11 shrink-0 rounded-full border px-4 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150 ${
                   active ? 'border-brand bg-brand text-white' : 'border-line-strong text-ink hover:border-brand'
                 }`}
               >
@@ -68,31 +86,11 @@ export function SearchStrip({ q, onQuery, filter, onFilter, categories = [], has
   );
 }
 
-export function Promo() {
-  const [a, b, c] = IMG.promo;
-  const tile = 'h-full w-full rounded-lg';
-  return (
-    <section className="mt-6 grid items-center gap-8 rounded-xl bg-sand p-6 md:grid-cols-2 md:p-10">
-      <div>
-        <h2 className="max-w-md text-[24px] font-bold leading-[1.15] tracking-[-0.02em] md:text-[32px]">
-          Shop Everything for Everyone. Find Your Favorites Here.
-        </h2>
-        <a href="#products" className={`${pill} mt-6 bg-brand text-white hover:bg-brand-hover`}>Shop Now</a>
-      </div>
-      <div className="grid h-[240px] grid-cols-2 grid-rows-2 gap-3 md:h-[280px]">
-        <div className="row-span-2"><Img {...a} className={tile} /></div>
-        <div><Img {...b} className={tile} /></div>
-        <div><Img {...c} className={tile} /></div>
-      </div>
-    </section>
-  );
-}
-
 export function Categories({ categories, onPick }) {
   if (!categories.length) return null;
   return (
-    <section id="categories" className="mt-10 scroll-mt-20">
-      <h2 className="text-[18px] font-bold md:text-[22px]">Top Categories</h2>
+    <section id="categories" className="mt-12 scroll-mt-20">
+      <h2 className="text-[18px] font-bold md:text-[22px]">Shop by category</h2>
       <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-3">
         {categories.map((c) => (
           <button key={c.id} onClick={() => onPick(c.slug)} className="group text-left">
@@ -103,6 +101,28 @@ export function Categories({ categories, onPick }) {
           </button>
         ))}
       </div>
+    </section>
+  );
+}
+
+const POINTS = [
+  { icon: MapPin, title: 'Stocked in Blantyre and Ntcheu', text: 'Every product page shows where it ships from.' },
+  { icon: Smartphone, title: 'Pay by mobile money', text: 'Airtel Money or TNM Mpamba. Cash on delivery for home delivery in Blantyre.' },
+  { icon: Truck, title: 'Delivery across Malawi', text: 'Home delivery in Blantyre, courier everywhere else.' },
+];
+
+export function TrustStrip() {
+  return (
+    <section className="mt-12 grid gap-6 rounded-xl bg-sand p-6 pb-6 md:grid-cols-3 md:p-10">
+      {POINTS.map(({ icon: Icon, title, text }) => (
+        <div key={title} className="flex gap-3">
+          <Icon size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
+          <div>
+            <h3 className="text-[15px] font-semibold">{title}</h3>
+            <p className="mt-1 text-[14px] text-muted">{text}</p>
+          </div>
+        </div>
+      ))}
     </section>
   );
 }

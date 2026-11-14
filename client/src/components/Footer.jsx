@@ -9,7 +9,7 @@ const LINKS = [
 
 export default function Footer() {
   const { shop } = useStore();
-  const ext = 'underline-offset-2 hover:underline';
+  const ext = 'inline-block py-1.5 underline-offset-2 hover:underline';
   return (
     <footer className="mt-10 bg-brand text-white">
       <div className="mx-auto grid max-w-[1280px] gap-8 px-4 py-10 md:grid-cols-[1.2fr_1fr_1fr] md:px-8">
@@ -18,9 +18,9 @@ export default function Footer() {
           <p className="mt-2 max-w-xs text-[14px] text-white/80">Your trusted and honest marketplace in Malawi.</p>
         </div>
         <nav aria-label="Footer">
-          <ul className="grid grid-cols-2 gap-x-6 gap-y-2 text-[14px]">
+          <ul className="grid grid-cols-2 gap-x-6 gap-y-0 text-[14px]">
             {LINKS.map(([label, to]) => (
-              <li key={to}><Link to={to} className="text-white/85 hover:text-white">{label}</Link></li>
+              <li key={to}><Link to={to} className="inline-block py-1.5 text-white/85 hover:text-white">{label}</Link></li>
             ))}
           </ul>
         </nav>

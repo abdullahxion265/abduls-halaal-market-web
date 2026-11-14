@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useState } from 'react';
-import { getConfig } from './api';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { getConfig, getVariants } from './api';
+import { money } from './lib';
 
 const Ctx = createContext(null);
 export const useStore = () => useContext(Ctx);
@@ -20,7 +21,10 @@ const save = (key, value) => {
 export function StoreProvider({ children }) {
   const [items, setItems] = useState(() => load('ahm_cart', []));
   const [wished, setWished] = useState(() => new Set(load('ahm_wish', [])));
-  const [shop, setShop] = useState({ name: "Abdul's Halaal Market", cities: [], hasDeals: false, airtel: '', mpamba: '', accountName: '' });
+  const [notice, setNotice] = useState('');
+  const [shop, setShop] = useState({ name: "Abdul's Halaal Market", cities: [], hasDeals: false, unpaidHours: 24, airtel: '', mpamba: '', accountName: '' });
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   useEffect(() => { save('ahm_cart', items); }, [items]);
   useEffect(() => { save('ahm_wish', [...wished]); }, [wished]);
@@ -48,11 +52,41 @@ export function StoreProvider({ children }) {
       return next;
     });
 
+  // Re-checks the saved cart against the live catalogue: current prices, stock, and items that were removed.
+  const refresh = useCallback(async () => {
+    const cur = itemsRef.current;
+    if (!cur.length) return;
+    try {
+      const live = await getVariants(cur.map((i) => i.variantId));
+      const byId = new Map(live.map((v) => [v.id, v]));
+      const msgs = [];
+      const next = [];
+      for (const i of cur) {
+        const v = byId.get(i.variantId);
+        if (!v || v.stock < 1) {
+          msgs.push(`${i.name} (${i.label}) is no longer available and was removed.`);
+          continue;
+        }
+        let qty = i.qty;
+        if (qty > v.stock) {
+          qty = v.stock;
+          msgs.push(`${i.name} (${i.label}): only ${v.stock} left, so the quantity was reduced.`);
+        }
+        if (v.price !== i.price) msgs.push(`${i.name} (${i.label}): the price is now ${money(v.price)}.`);
+        next.push({ ...i, price: v.price, stock: v.stock, qty });
+      }
+      if (msgs.length) {
+        setItems(next);
+        setNotice(msgs.join(' '));
+      }
+    } catch {}
+  }, []);
+
   const count = items.reduce((n, x) => n + x.qty, 0);
   const subtotal = items.reduce((n, x) => n + x.price * x.qty, 0);
 
   return (
-    <Ctx.Provider value={{ items, add, setQty, remove, clear, count, subtotal, wished, toggleWish, shop }}>
+    <Ctx.Provider value={{ items, add, setQty, remove, clear, count, subtotal, wished, toggleWish, shop, refresh, notice, dismissNotice: () => setNotice('') }}>
       {children}
     </Ctx.Provider>
   );

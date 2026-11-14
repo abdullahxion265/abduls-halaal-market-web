@@ -12,7 +12,7 @@ function Arrow({ label, disabled, onClick, children }) {
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink transition-colors duration-150 hover:border-brand disabled:opacity-40 disabled:hover:border-line"
+      className="grid h-11 w-11 place-items-center rounded-full border border-line bg-white text-ink transition-colors duration-150 hover:border-brand disabled:opacity-40 disabled:hover:border-line"
     >
       {children}
     </button>
@@ -49,16 +49,18 @@ export function Card({ p }) {
           aria-label={isWished ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
           aria-pressed={isWished}
           onClick={() => toggleWish(p.id)}
-          className={`absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full bg-white/90 transition-colors duration-150 hover:text-brand ${isWished ? 'text-brand' : 'text-muted'}`}
+          className={`group absolute right-0 top-0 grid h-11 w-11 place-items-center ${isWished ? 'text-brand' : 'text-muted'}`}
         >
-          <Heart size={18} strokeWidth={1.75} fill={isWished ? 'currentColor' : 'none'} />
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 transition-colors duration-150 group-hover:text-brand">
+            <Heart size={18} strokeWidth={1.75} fill={isWished ? 'currentColor' : 'none'} />
+          </span>
         </button>
       </div>
       <h3 className="mt-3 text-[15px] font-semibold leading-snug">
         <Link to={`/product/${p.slug}`} className="hover:text-brand">{p.name}</Link>
       </h3>
       <p className="text-[12px] text-muted">{p.subtitle}</p>
-      <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+      <div className="mt-auto pt-3">
         <span className="text-[14px] font-bold text-brand">
           {p.variants.length > 1 ? 'From ' : ''}{money(from)}
         </span>
@@ -66,7 +68,7 @@ export function Card({ p }) {
           disabled={!inStock}
           aria-label={single ? `Add ${p.name} to cart` : `Choose options for ${p.name}`}
           onClick={onAdd}
-          className="inline-flex items-center gap-1 rounded-full bg-brand px-3 py-1.5 text-[13px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40"
+          className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full bg-brand px-3 text-[13px] font-semibold tracking-[0.01em] text-white transition-colors duration-150 hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40"
         >
           {!inStock ? 'Sold out' : added ? (<><Check size={14} strokeWidth={2} aria-hidden="true" /> Added</>) : single ? (<><Plus size={14} strokeWidth={2} aria-hidden="true" /> Add</>) : 'Options'}
         </button>
@@ -76,7 +78,7 @@ export function Card({ p }) {
 }
 
 function FilterBar({ sort, min, max, onFilter }) {
-  const box = 'rounded-full border border-line-strong bg-white px-3.5 py-1.5 text-[13px] outline-none focus:border-brand';
+  const box = 'min-h-11 rounded-full border border-line-strong bg-white px-4 py-2 text-[13px] outline-none focus:border-brand';
   const dirty = sort !== 'newest' || min || max;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -87,7 +89,7 @@ function FilterBar({ sort, min, max, onFilter }) {
       </select>
       <input aria-label="Minimum price in MK" type="number" min="0" inputMode="numeric" placeholder="Min price" value={min} onChange={(e) => onFilter({ min: e.target.value })} className={`${box} w-28`} />
       <input aria-label="Maximum price in MK" type="number" min="0" inputMode="numeric" placeholder="Max price" value={max} onChange={(e) => onFilter({ max: e.target.value })} className={`${box} w-28`} />
-      {dirty && <button onClick={() => onFilter({ s: '', min: '', max: '' })} className="text-[13px] font-semibold text-brand underline">Clear</button>}
+      {dirty && <button onClick={() => onFilter({ s: '', min: '', max: '' })} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand underline">Clear</button>}
     </div>
   );
 }
@@ -95,7 +97,7 @@ function FilterBar({ sort, min, max, onFilter }) {
 export default function ProductGrid({ title, items, total, page, pageSize, loading, error, onPage, sort, min, max, onFilter }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
   return (
-    <section id="products" className="mt-10 scroll-mt-20 pb-16">
+    <section id="products" className="mt-8 scroll-mt-20">
       <div className="flex items-center justify-between">
         <h2 className="text-[18px] font-bold md:text-[22px]">{title}</h2>
         {pages > 1 && (

@@ -89,7 +89,7 @@ export default function Product() {
                     aria-pressed={x.id === vid}
                     disabled={x.stock < 1}
                     onClick={() => { setVid(x.id); setQty(1); setAdded(false); }}
-                    className={`rounded-full border px-4 py-1.5 text-[13px] font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
+                    className={`min-h-11 rounded-full border px-5 text-[13px] font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-40 ${
                       x.id === vid ? 'border-brand bg-brand text-white' : 'border-line-strong text-ink hover:border-brand'
                     }`}
                   >
@@ -105,7 +105,7 @@ export default function Product() {
             <button disabled={soldOut} onClick={onAdd} className={primaryBtn}>
               {soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart'}
             </button>
-            {added && <Link to="/cart" className="text-[13px] font-semibold text-brand underline">View cart</Link>}
+            {added && <Link to="/cart" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand underline">View cart</Link>}
           </div>
           {v && v.stock > 0 && v.stock <= 5 && <p className="mt-2 text-[12px] text-muted">Only {v.stock} left.</p>}
 

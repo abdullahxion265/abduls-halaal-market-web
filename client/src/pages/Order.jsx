@@ -55,7 +55,8 @@ export default function Order() {
     );
   }
 
-  const unpaidMomo = o.payment_method === 'mobile_money' && o.payment_status === 'unpaid';
+  const unpaidMomo = o.payment_method === 'mobile_money' && o.payment_status === 'unpaid' && o.status !== 'cancelled';
+  const deadline = new Date(new Date(o.created_at).getTime() + (shop.unpaidHours || 24) * 3600000).toLocaleString();
 
   return (
     <Page>
@@ -65,9 +66,13 @@ export default function Order() {
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <div className="space-y-8">
+          {o.status === 'cancelled' && (
+            <Notice>This order was cancelled{o.payment_status === 'unpaid' ? ' because payment was not received in time' : ''}. You are welcome to place a new order.</Notice>
+          )}
           {unpaidMomo && (
             <section className="rounded-xl border border-brand bg-white p-5">
               <h2 className="text-[18px] font-bold">Pay {money(o.subtotal)} by mobile money</h2>
+              <p className="mt-1 text-[13px] text-muted">Pay before {deadline}. Unpaid orders are cancelled automatically after that.</p>
               <div className="mt-3 space-y-1 text-[14px]">
                 {shop.airtel && <p>Airtel Money: <strong>{shop.airtel}</strong></p>}
                 {shop.mpamba && <p>TNM Mpamba: <strong>{shop.mpamba}</strong></p>}
@@ -112,6 +117,9 @@ export default function Order() {
           <div className="mt-3 flex justify-between border-t border-line pt-3 text-[15px]">
             <span>Total</span><span className="font-bold text-brand">{money(o.subtotal)}</span>
           </div>
+          <p className="mt-3 text-[13px] text-muted">
+            {o.transport_fee != null ? `Transport cost confirmed: ${money(o.transport_fee)}, paid separately.` : 'Transport is not included. We will contact you to confirm the transport cost before dispatch.'}
+          </p>
           {shop.whatsapp && (
             <a
               href={waLink(shop.whatsapp, `Hello Abdul's Halaal Market, I placed order ${o.order_no} for ${money(o.subtotal)}.`)}

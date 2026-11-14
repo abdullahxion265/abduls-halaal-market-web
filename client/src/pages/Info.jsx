@@ -20,7 +20,7 @@ export const INFO = {
       'Each product is dispatched from the place shown on its page, for example Blantyre or Ntcheu.',
       'Stock held in Blantyre: if you are in Blantyre we deliver to your home, and you cover the two-way transport fare. Outside Blantyre we send it by nationwide courier, and you cover the courier cost.',
       'Stock held in Ntcheu: we send it by courier to anywhere outside Ntcheu, and you cover the courier cost. If you are in Ntcheu, we call you to arrange handover.',
-      'Transport and courier costs are not included in your order total. At checkout you see exactly how your order will be delivered.',
+      'Transport and courier costs are not included in your order total. We confirm the exact cost with you by phone or WhatsApp before we dispatch your order.',
       'Some items, such as soursop, are sent unripe. The product page says so.',
       'Payment: pay by Airtel Money or TNM Mpamba after you place your order, or pay cash on delivery for home delivery in Blantyre. Courier orders are paid by mobile money.',
     ],
@@ -37,6 +37,7 @@ export const INFO = {
     body: [
       'Prices are in Malawi Kwacha (MK). Transport and courier costs are separate and paid by the buyer.',
       'Your order is confirmed once we have checked it. For mobile money orders, that means once we have verified your payment.',
+      'Mobile money orders that are not paid within {hours} hours are cancelled automatically, so the stock can go to other customers.',
       'Stock is limited. If an item you ordered is no longer available, we will contact you. If we cancel an order you have already paid for, we refund the amount you paid.',
       'We may refuse or cancel an order if the details are incomplete or we cannot deliver to your location.',
     ],
@@ -61,7 +62,7 @@ export default function Info({ slug }) {
     <Page>
       <h1 className="text-[22px] font-bold md:text-[28px]">{page.title}</h1>
       <div className="mt-5 max-w-prose space-y-4 text-[15px] leading-relaxed">
-        {page.body.map((t) => <p key={t}>{t}</p>)}
+        {page.body.map((t) => <p key={t}>{t.replace('{hours}', shop.unpaidHours || 24)}</p>)}
         {slug === 'contact' && (
           <>
             <p>Questions about an order? Have your order number ready, or <Link to="/track" className="font-semibold text-brand underline">track it here</Link>.</p>
