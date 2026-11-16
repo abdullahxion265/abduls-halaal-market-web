@@ -1,17 +1,18 @@
 # Abdul's Halaal Market
 
-Online shop. React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db).
+Online shop with customer accounts, rider delivery in open areas, live map tracking, PayChangu payments and an admin panel.
+React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db). Maps: Leaflet with free OpenStreetMap tiles.
 
 ## Run locally (XAMPP)
 
 1. Start MySQL in XAMPP.
-2. Import `db/schema.sql` in phpMyAdmin (Import tab). It resets the database, so run it on first setup only.
+2. Import `db/schema.sql` in phpMyAdmin (Import tab). It resets the database, so run it on first setup only. (Upgrading an existing shop: see "Upgrading" below.)
 3. Server:
    ```
    cd server
    copy .env.example .env
    ```
-   Open `server/.env` and set `JWT_SECRET` (the server will not start without it). Generate one:
+   Open `server/.env` and set `JWT_SECRET` (the server will not start without it):
    ```
    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    ```
@@ -21,7 +22,6 @@ Online shop. React + Vite + Tailwind (client), Express + MySQL (server), SQL sch
    npm run create-admin -- you@example.com "a password of 10 or more characters"
    npm run dev
    ```
-   Check http://localhost:5000/api/health
 4. Client:
    ```
    cd client
@@ -30,58 +30,61 @@ Online shop. React + Vite + Tailwind (client), Express + MySQL (server), SQL sch
    ```
    Open http://localhost:5173
 
-## Admin panel
+## How the shop works
 
-Sign in at http://localhost:5173/admin with the account you created. From there:
-- Orders: filter by status or payment, open an order, mark payment received, move it through Received, Confirmed, Packed, Out for delivery, Delivered. Cancelling returns the items to stock.
-- Products: add or edit products, sizes, prices, stock, hide a product, mark deals, upload photos (resized and compressed automatically).
-- Categories: add, rename, change image, delete (only when empty).
+- **Who can order online:** signed-in customers whose delivery pin is inside an open delivery area, for products kept in Blantyre (`HUB_CITY`). Everyone else (guests, people outside the areas, items kept elsewhere) sees **Book on WhatsApp** on every product, which opens WhatsApp to 0990852332 (`SHOP_WHATSAPP`) with the product filled in.
+- **Delivery areas:** Admin, Areas. Machinjiri is open. Chilobwe, Manase, Chileka and Area 25 (Lilongwe) are ready to switch on. Each area is a map circle (centre and radius). **Machinjiri's centre is an approximate guess: open Admin, Areas, Machinjiri and set the real centre and radius before real customers order.** Switching an area on emails waitlist people who gave an email; for the rest, use the Waitlist page to message them on WhatsApp. A notice bar on every page tells visitors which areas are open and which are coming.
+- **Registration:** name, phone, optional email, password, area, address and landmark. People in an area that is not open yet join the waitlist instead. The exact delivery pin is set on the map at checkout and can be saved as the default.
+- **An order:** the customer pins the delivery spot, places the order, and pays nothing yet. The order waits for a rider.
+- **Riders:** add riders in Admin, Riders. They sign in at `/rider` on their phone, see the nearest waiting orders (list or map, nearest first, from their GPS), and tap Pick up. Waiting orders show only the area and pin; the customer's name, phone and address appear once the rider has taken the order. While a rider carries parcels, their position is sent to the shop every 12 seconds and shown to the buyer on the order page.
+- **Payment, "cash first, delivery second":** once a rider has picked the parcel up, the buyer gets a **Pay now** button (PayChangu: mobile money or card). The rider's Parcel delivered button stays locked until the order shows Paid.
+- **Cash on delivery** unlocks after `COD_UNLOCK_ORDERS` (3) completed, paid orders. The rider confirms the cash they collected.
+- **Completed:** an order is completed only when the rider and the buyer have both pressed Parcel delivered.
+- **Delivery fee:** `DELIVERY_FEE` (0 for now), added to every order total.
+- **Limits:** one customer can have at most 3 open orders at once; a rider cannot be double-booked on the same order (two riders tapping Pick up at once is handled).
+- **Accounts:** order history with Order again, saved address and pin, wishlist saved to the account, and a progress bar towards cash on delivery.
 
-Load the product list into an existing database with `db/migrations/seed_products.sql` (safe to repeat). Upgrading without losing orders: run `db/migrations/phase3.sql` (from Phase 2) and then `db/migrations/batch1.sql` in phpMyAdmin instead of `schema.sql`.
+## PayChangu
 
-## Order emails and WhatsApp
+All PayChangu code is in `server/paychangu.js` (hosted checkout: `POST /payment` and `GET /verify-payment/{tx_ref}`) and `server/payments.js`.
 
-Fill `SMTP_*` and `ORDER_NOTIFY_EMAIL` in `server/.env` to get an email on every new order (and customers who give an email get a confirmation). Set `SHOP_WHATSAPP` to show a "Message us on WhatsApp" button on the order page. Both are optional.
+1. Put your secret key in `server/.env` as `PAYCHANGU_SECRET_KEY`. Use the **test** key first.
+2. The server never trusts a browser or webhook saying "paid". It takes the transaction reference and asks PayChangu directly, and only marks the order paid when PayChangu confirms the full amount in MWK.
+3. In production set `PUBLIC_URL` to your https address. PayChangu calls `PUBLIC_URL/api/payments/paychangu/callback` after a payment, and returns the customer to `PUBLIC_URL/orders/<id>?paid=1`. On localhost the callback cannot reach you, but the return page still verifies the payment.
+4. **This integration was written without opening PayChangu's documentation. Before going live, compare `server/paychangu.js` with https://developer.paychangu.com/docs (endpoint paths, field names, response shape) and make one test payment with the test key.**
+
+## Admin panel (`/admin`)
+
+Orders (status, payment, rider, timestamps, delivery pin link), Products and Categories (photos, options, stock), Areas (map editor), Riders, Waitlist, Customers.
+Forgotten customer password: `npm run reset-customer -- 0999123456 "new password"` on the server, then send it to them on WhatsApp.
 
 ## Your setup checklist
 
 - Logo: `client/public/logo.png` (transparent PNG, light colours for the green header).
-- Product photos: in the admin panel open a product and use Add photos. Until a product has a photo, it shows a placeholder tile.
-- Stock: the starter catalogue uses placeholder stock numbers. Set the real stock in the admin panel before you go live.
-- Payment numbers and account name: `server/.env` (PAY_AIRTEL, PAY_MPAMBA, PAY_ACCOUNT_NAME).
-- Prices and stock: manage them in the admin panel.
+- Product photos: upload them in the admin panel (Products, open a product, Add photo).
+- Stock: the starter catalogue uses placeholder stock numbers. Set real stock in the admin panel before you go live.
+- Machinjiri map centre and radius: Admin, Areas.
+- `PAYCHANGU_SECRET_KEY`, `SHOP_PHONE`, `SHOP_EMAIL`, `SMTP_*` in `server/.env`.
+- Policy pages (Delivery, Returns, Terms, Privacy) are drafts in `client/src/pages/Info.jsx`. Review them before launch.
 
-## How orders work
+## Upgrading an existing shop (keeps products, photos and orders)
 
-- Customers add items, check out as guests, and get an order number like AHM-1A2B3C.
-- Prices and stock are always re-checked on the server. Stock is reduced when the order is placed.
-- Mobile money: the customer pays your Airtel Money or TNM Mpamba number, then enters the transaction reference on the order page. The order shows "Verifying payment" until you mark it paid.
-- Cash on delivery is only offered for home delivery in Blantyre. Courier orders are mobile money only.
-- Delivery rules live in `server/delivery.js`. Transport is paid by the buyer, so no delivery fee is added to totals.
-- You change order and payment status in the admin panel.
-- Customers track an order at `/track` with the order number and the phone number they used.
+Run these in phpMyAdmin (SQL tab, `halaal_market` selected), in order, only the ones you have not run yet:
+1. `db/migrations/phase3.sql` (admin panel tables)
+2. `db/migrations/batch1.sql`
+3. `db/migrations/phase5.sql` (accounts, areas, riders, payments). Old orders are kept: delivered becomes completed, other in-progress states become "with a rider" (open them in the admin and press Waiting for a rider if one is stuck).
+4. `db/migrations/seed_products.sql` only if you want the starter catalogue loaded.
 
-## API
-
-- `GET /api/config`, `GET /api/categories`, `GET /api/delivery?city=&origins=`
-- `GET /api/products?category=&deal=1&q=&ids=&limit=&offset=`, `GET /api/products/:slug`
-- `/api/admin/*` needs an admin login (JWT).
-- `POST /api/orders`, `GET /api/orders/:orderNo?phone=`, `POST /api/orders/:orderNo/payment`
-
-## Deploy
-
-Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`. In production one Node process serves the API, uploaded photos and the built website, and fills in Facebook link-preview tags for product pages.
-
-## Unpaid orders and transport
-
-- Mobile money orders not paid within `UNPAID_HOURS` (default 24, set in `server/.env`) are cancelled automatically and the stock returns. Orders where the customer already sent a payment reference are never auto-cancelled; you verify those. One phone number can have at most 3 unpaid orders open at a time.
-- Transport is confirmed with each customer by phone or WhatsApp before dispatch. Record the agreed amount on the order in the admin ("Transport cost confirmed") and the customer sees it on their order page. If you know typical costs, fill `ESTIMATES` in `server/delivery.js` to show a range at checkout.
-- Carts re-check prices and stock against the shop whenever the cart or checkout opens.
-- The home page hero has a swipeable carousel of up to 3 items: products you tick "Daily deal" in the admin come first, then the newest products. Untick "Daily deal" when the offer ends. The Daily Deals filter and the Deals link are always shown; with no deals they show a friendly empty message.
+Then add the new lines from `server/.env.example` to your `server/.env`, run `npm install` in `server` and `client`, and restart.
+The old manual mobile-money reference flow, the Track Order page and the unpaid-order auto-cancel job were removed.
 
 ## Production extras
 
-- Link previews: set `PUBLIC_URL` in `server/.env`. Product links shared on Facebook or WhatsApp show the product photo, name and price.
-- Meta Pixel: set `VITE_META_PIXEL_ID` in `client/.env` before building. It records page views, product views, add to cart, checkout and purchases.
-- Footer contact details: `SHOP_PHONE`, `SHOP_EMAIL`, `SHOP_FACEBOOK`, `SHOP_WHATSAPP` in `server/.env`.
-- Policy pages (Delivery, Returns, Terms, Privacy) are drafts in `client/src/pages/Info.jsx`. Review them before launch.
+- Link previews: set `PUBLIC_URL`. Product links shared on Facebook or WhatsApp show the product photo, name and price.
+- Meta Pixel: set `VITE_META_PIXEL_ID` in `client/.env` before building.
+- Maps and "Use my location" need HTTPS in production (the deploy guide sets that up).
+- OpenStreetMap's free tile servers are fine for a small shop. If map traffic grows, switch `TILE_URL` in `client/src/maps/common.js` to a tile provider.
+
+## Deploy
+
+Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`.

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import pool from '../db.js';
-import { CITIES, UNPAID_HOURS, deliveryFor } from '../delivery.js';
+import { CITIES, HUB_CITY, DELIVERY_FEE, COD_UNLOCK_ORDERS } from '../delivery.js';
+import { paychanguReady } from '../paychangu.js';
 import { wrap } from '../util.js';
 
 const r = Router();
@@ -24,15 +25,19 @@ r.get('/config', wrap(async (_req, res) => {
   res.json({
     name: "Abdul's Halaal Market",
     cities: CITIES,
-    unpaidHours: UNPAID_HOURS,
+    hubCity: HUB_CITY,
+    deliveryFee: DELIVERY_FEE,
+    codUnlockOrders: COD_UNLOCK_ORDERS,
     hasDeals: !!d,
-    airtel: process.env.PAY_AIRTEL || '',
-    mpamba: process.env.PAY_MPAMBA || '',
-    accountName: process.env.PAY_ACCOUNT_NAME || '',
-    whatsapp: process.env.SHOP_WHATSAPP || '',
+    paymentsReady: paychanguReady(),
+    whatsapp: process.env.SHOP_WHATSAPP || '0990852332',
     phone: process.env.SHOP_PHONE || '',
     email: process.env.SHOP_EMAIL || '',
-    facebook: process.env.SHOP_FACEBOOK || '',
+    social: {
+      facebook: process.env.SHOP_FACEBOOK || 'https://web.facebook.com/people/Abduls-Halaal-Market/61560326999538/',
+      whatsappGroup: process.env.SHOP_WHATSAPP_GROUP || 'https://chat.whatsapp.com/ByMOjG3zVui43BPFN8TVYD',
+      tiktok: process.env.SHOP_TIKTOK || 'https://www.tiktok.com/@abduls.halaal.mar',
+    },
   });
 }));
 
@@ -97,11 +102,6 @@ r.get('/variants', wrap(async (req, res) => {
     [ids]
   );
   res.json(rows.map((r) => ({ id: r.id, price: Number(r.price), stock: r.stock })));
-}));
-
-r.get('/delivery', wrap(async (req, res) => {
-  const origins = String(req.query.origins || '').split(',').filter(Boolean);
-  res.json(deliveryFor(origins, String(req.query.city || '')));
 }));
 
 export default r;

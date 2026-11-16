@@ -26,3 +26,7 @@ export const intlPhone = (p) => {
 };
 export const waLink = (number, text) =>
   `https://wa.me/${intlPhone(number)}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+
+// Opens WhatsApp with a ready-to-send booking message for a product.
+export const waBook = (number, name, label, price) =>
+  waLink(number, `Hello Abdul's Halaal Market, I would like to book: ${name}${label ? ` (${label})` : ''}${price ? `, ${money(price)}` : ''}. Please confirm availability and delivery.`);

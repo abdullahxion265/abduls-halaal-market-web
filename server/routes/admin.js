@@ -6,9 +6,13 @@ import { signToken, requireAdmin } from '../auth.js';
 import { uploadMw, saveImage, removeImage } from '../upload.js';
 import { wrap, HttpError } from '../util.js';
 import { CITIES } from '../delivery.js';
+import { normPhone } from '../phone.js';
+import { validCoord } from '../geo.js';
+import { restock } from '../orderflow.js';
+import { sendWaitlistNotice } from '../mailer.js';
 
 const r = Router();
-const STATUSES = ['pending', 'confirmed', 'packed', 'out_for_delivery', 'delivered', 'cancelled'];
+const STATUSES = ['pending', 'with_rider', 'completed', 'cancelled'];
 const PAYMENTS = ['unpaid', 'pending', 'paid'];
 const DUMMY_HASH = bcrypt.hashSync('not-a-real-password', 10);
 
@@ -55,7 +59,7 @@ r.post('/login', loginLimiter, wrap(async (req, res) => {
   const [[a]] = await pool.query('SELECT id, email, password_hash FROM admins WHERE email = ?', [email]);
   const ok = await bcrypt.compare(password, a?.password_hash || DUMMY_HASH);
   if (!a || !ok) throw new HttpError('Wrong email or password.', 401);
-  res.json({ token: signToken(a), email: a.email });
+  res.json({ token: signToken('admin', a.id, { email: a.email }), email: a.email });
 }));
 
 r.use(requireAdmin);
@@ -67,53 +71,53 @@ r.get('/orders', wrap(async (req, res) => {
   const offset = Math.max(Number(req.query.offset) || 0, 0);
   const where = [];
   const params = [];
-  if (STATUSES.includes(status)) { where.push('status = ?'); params.push(status); }
-  if (PAYMENTS.includes(payment)) { where.push('payment_status = ?'); params.push(payment); }
+  if (STATUSES.includes(status)) { where.push('o.status = ?'); params.push(status); }
+  if (PAYMENTS.includes(payment)) { where.push('o.payment_status = ?'); params.push(payment); }
   if (q) {
-    where.push('(order_no LIKE ? OR phone LIKE ? OR customer_name LIKE ?)');
+    where.push('(o.order_no LIKE ? OR o.phone LIKE ? OR o.customer_name LIKE ?)');
     params.push(`%${q}%`, `%${q}%`, `%${q}%`);
   }
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM orders ${clause}`, params);
+  const [[{ total }]] = await pool.query(`SELECT COUNT(*) AS total FROM orders o ${clause}`, params);
   const [items] = await pool.query(
-    `SELECT id, order_no, customer_name, phone, city, subtotal, payment_method, payment_status, status, created_at
-     FROM orders ${clause} ORDER BY id DESC LIMIT ? OFFSET ?`,
+    `SELECT o.id, o.order_no, o.customer_name, o.phone, o.city, o.total, o.payment_method, o.payment_status, o.status,
+            o.created_at, r.name AS rider
+     FROM orders o LEFT JOIN riders r ON r.id = o.rider_id ${clause} ORDER BY o.id DESC LIMIT ? OFFSET ?`,
     [...params, limit, offset]
   );
-  const [[c]] = await pool.query(
-    "SELECT SUM(status = 'pending') AS pending, SUM(payment_status = 'pending') AS verify FROM orders"
-  );
-  res.json({ items, total, counts: { pending: Number(c.pending) || 0, verify: Number(c.verify) || 0 } });
+  const [[c]] = await pool.query("SELECT SUM(status = 'pending') AS waiting, SUM(status = 'with_rider') AS onroad FROM orders");
+  res.json({ items, total, counts: { waiting: Number(c.waiting) || 0, onroad: Number(c.onroad) || 0 } });
 }));
 
 r.get('/orders/:id', wrap(async (req, res) => {
-  const [[o]] = await pool.query('SELECT * FROM orders WHERE id = ?', [req.params.id]);
-  if (!o) throw new HttpError('Order not found.', 404);
-  const [items] = await pool.query(
-    'SELECT name, variant_label, unit_price, qty FROM order_items WHERE order_id = ?',
-    [o.id]
+  const [[o]] = await pool.query(
+    'SELECT o.*, r.name AS rider_name, r.phone AS rider_phone FROM orders o LEFT JOIN riders r ON r.id = o.rider_id WHERE o.id = ?',
+    [req.params.id]
   );
-  res.json({ ...o, items });
+  if (!o) throw new HttpError('Order not found.', 404);
+  const [items] = await pool.query('SELECT name, variant_label, unit_price, qty FROM order_items WHERE order_id = ?', [o.id]);
+  const [payments] = await pool.query('SELECT tx_ref, amount, status, created_at, verified_at FROM payments WHERE order_id = ? ORDER BY id DESC', [o.id]);
+  res.json({ ...o, items, payments });
 }));
 
+// Admin can release an order back to the queue, mark it completed, cancel it (stock returns), or fix a payment status.
+// Riders take orders (with_rider) from the rider app.
 r.patch('/orders/:id', wrap(async (req, res) => {
-  const { status, payment_status, transport_fee } = req.body || {};
+  const { status, payment_status } = req.body || {};
   await tx(async (conn) => {
     const [[o]] = await conn.query('SELECT * FROM orders WHERE id = ? FOR UPDATE', [req.params.id]);
     if (!o) throw new HttpError('Order not found.', 404);
     const sets = [];
     const vals = [];
-    if (status !== undefined) {
-      if (!STATUSES.includes(status)) throw new HttpError('Invalid status.');
-      if (o.status === 'cancelled' && status !== 'cancelled') {
-        throw new HttpError('A cancelled order cannot be reopened. Ask the customer to place a new order.');
+    if (status !== undefined && status !== o.status) {
+      if (!['pending', 'completed', 'cancelled'].includes(status)) throw new HttpError('Riders take orders from the rider app. Choose Waiting for rider, Completed or Cancelled.');
+      if (o.status === 'cancelled') throw new HttpError('A cancelled order cannot be reopened. Ask the customer to place a new order.');
+      if (status === 'cancelled') {
+        await restock(conn, o.id);
+        sets.push("cancel_note = 'Cancelled by admin'");
       }
-      if (status === 'cancelled' && o.status !== 'cancelled') {
-        const [lines] = await conn.query('SELECT variant_id, qty FROM order_items WHERE order_id = ?', [o.id]);
-        for (const l of lines) {
-          await conn.query('UPDATE product_variants SET stock = stock + ? WHERE id = ?', [l.qty, l.variant_id]);
-        }
-      }
+      if (status === 'pending') sets.push('rider_id = NULL', 'picked_up_at = NULL', 'rider_confirmed_at = NULL', 'buyer_confirmed_at = NULL');
+      if (status === 'completed') sets.push('completed_at = NOW()');
       sets.push('status = ?');
       vals.push(status);
     }
@@ -121,12 +125,7 @@ r.patch('/orders/:id', wrap(async (req, res) => {
       if (!PAYMENTS.includes(payment_status)) throw new HttpError('Invalid payment status.');
       sets.push('payment_status = ?');
       vals.push(payment_status);
-    }
-    if (transport_fee !== undefined) {
-      const fee = transport_fee === null || transport_fee === '' ? null : Number(transport_fee);
-      if (fee !== null && !(fee >= 0)) throw new HttpError('Enter the transport cost as a number.');
-      sets.push('transport_fee = ?');
-      vals.push(fee);
+      if (payment_status === 'paid') sets.push('paid_at = COALESCE(paid_at, NOW())');
     }
     if (sets.length) await conn.query(`UPDATE orders SET ${sets.join(', ')} WHERE id = ?`, [...vals, o.id]);
   });
@@ -335,6 +334,157 @@ r.delete('/products/:id/images/:imageId', wrap(async (req, res) => {
     await pool.query('UPDATE products SET image_url = ? WHERE id = ?', [next ? next.url : null, req.params.id]);
   }
   res.json({ ok: true });
+}));
+
+// ---------- delivery areas ----------
+function parseZone(b = {}) {
+  const city = String(b.city || '').trim().slice(0, 60);
+  const area = String(b.area || '').trim().slice(0, 80);
+  if (!city || !area) throw new HttpError('Enter the city and the area, for example Blantyre and Chilobwe.');
+  const radius = Math.round(Number(b.radius_m));
+  if (!(radius >= 300 && radius <= 30000)) throw new HttpError('The radius must be between 300 and 30000 metres.');
+  const hasCentre = b.center_lat !== null && b.center_lat !== undefined && b.center_lat !== '';
+  let lat = null;
+  let lng = null;
+  if (hasCentre) {
+    lat = Number(b.center_lat);
+    lng = Number(b.center_lng);
+    if (!validCoord(lat, lng)) throw new HttpError('That centre is not inside Malawi.');
+  }
+  const active = b.active ? 1 : 0;
+  if (active && lat === null) throw new HttpError('Place the centre on the map before switching this area on.');
+  return { city, area, radius, lat, lng, active };
+}
+
+async function notifyWaitlist(zone) {
+  const [rows] = await pool.query(
+    `SELECT id, name, email FROM waitlist WHERE notified_at IS NULL
+     AND (zone_id = ? OR (zone_id IS NULL AND LOWER(area_text) LIKE CONCAT('%', LOWER(?), '%')))`,
+    [zone.id, zone.area]
+  );
+  let emailed = 0;
+  for (const w of rows) {
+    if (!w.email) continue;
+    try {
+      if (await sendWaitlistNotice({ to: w.email, name: w.name, area: `${zone.area}, ${zone.city}` })) {
+        await pool.query('UPDATE waitlist SET notified_at = NOW() WHERE id = ?', [w.id]);
+        emailed++;
+      }
+    } catch (e) {
+      console.error('waitlist email failed:', e.message);
+    }
+  }
+  return { emailed, waiting: rows.length - emailed };
+}
+
+r.get('/zones', wrap(async (_req, res) => {
+  const [rows] = await pool.query(
+    `SELECT z.*,
+       (SELECT COUNT(*) FROM customers c WHERE c.zone_id = z.id) AS customers,
+       (SELECT COUNT(*) FROM waitlist w WHERE w.notified_at IS NULL AND (w.zone_id = z.id OR (w.zone_id IS NULL AND LOWER(w.area_text) LIKE CONCAT('%', LOWER(z.area), '%')))) AS waiting
+     FROM zones z ORDER BY z.active DESC, z.city, z.area`
+  );
+  res.json(rows.map((z) => ({ ...z, active: !!z.active, center_lat: z.center_lat == null ? null : Number(z.center_lat), center_lng: z.center_lng == null ? null : Number(z.center_lng) })));
+}));
+
+r.post('/zones', wrap(async (req, res) => {
+  const z = parseZone(req.body);
+  let id;
+  try {
+    const [ins] = await pool.query(
+      'INSERT INTO zones (city, area, active, center_lat, center_lng, radius_m, activated_at) VALUES (?,?,?,?,?,?,?)',
+      [z.city, z.area, z.active, z.lat, z.lng, z.radius, z.active ? new Date() : null]
+    );
+    id = ins.insertId;
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') throw new HttpError('That area already exists.');
+    throw e;
+  }
+  const notified = z.active ? await notifyWaitlist({ id, area: z.area, city: z.city }) : null;
+  res.status(201).json({ id, notified });
+}));
+
+r.put('/zones/:id', wrap(async (req, res) => {
+  const z = parseZone(req.body);
+  const [[old]] = await pool.query('SELECT active FROM zones WHERE id = ?', [req.params.id]);
+  if (!old) throw new HttpError('Area not found.', 404);
+  const switchedOn = z.active && !old.active;
+  await pool.query(
+    'UPDATE zones SET city = ?, area = ?, active = ?, center_lat = ?, center_lng = ?, radius_m = ?, activated_at = IF(?, NOW(), activated_at) WHERE id = ?',
+    [z.city, z.area, z.active, z.lat, z.lng, z.radius, switchedOn ? 1 : 0, req.params.id]
+  );
+  const notified = switchedOn ? await notifyWaitlist({ id: Number(req.params.id), area: z.area, city: z.city }) : null;
+  res.json({ ok: true, notified });
+}));
+
+r.delete('/zones/:id', wrap(async (req, res) => {
+  const [[{ n }]] = await pool.query('SELECT COUNT(*) AS n FROM customers WHERE zone_id = ?', [req.params.id]);
+  if (n > 0) throw new HttpError('Customers are registered in this area, so it cannot be deleted. Switch it off instead.');
+  await pool.query('DELETE FROM zones WHERE id = ?', [req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- riders ----------
+r.get('/riders', wrap(async (_req, res) => {
+  const [rows] = await pool.query(
+    `SELECT id, name, phone, active, last_seen,
+       (SELECT COUNT(*) FROM orders o WHERE o.rider_id = riders.id AND o.status = 'with_rider') AS active_orders
+     FROM riders ORDER BY id`
+  );
+  res.json(rows.map((x) => ({ ...x, active: !!x.active })));
+}));
+
+r.post('/riders', wrap(async (req, res) => {
+  const name = String(req.body?.name || '').trim().slice(0, 120);
+  const phone = normPhone(req.body?.phone);
+  const password = String(req.body?.password || '');
+  if (name.length < 2) throw new HttpError('Enter the rider\'s name.');
+  if (!phone) throw new HttpError('Enter a valid Malawi phone number for the rider.');
+  if (password.length < 8) throw new HttpError('Give the rider a password of at least 8 characters.');
+  try {
+    const [ins] = await pool.query('INSERT INTO riders (name, phone, password_hash) VALUES (?,?,?)', [name, phone, await bcrypt.hash(password, 12)]);
+    res.status(201).json({ id: ins.insertId });
+  } catch (e) {
+    if (e.code === 'ER_DUP_ENTRY') throw new HttpError('A rider with that phone number already exists.');
+    throw e;
+  }
+}));
+
+r.put('/riders/:id', wrap(async (req, res) => {
+  const b = req.body || {};
+  const sets = [];
+  const vals = [];
+  if (b.name !== undefined) {
+    const name = String(b.name).trim().slice(0, 120);
+    if (name.length < 2) throw new HttpError('Enter the rider\'s name.');
+    sets.push('name = ?'); vals.push(name);
+  }
+  if (b.active !== undefined) { sets.push('active = ?'); vals.push(b.active ? 1 : 0); }
+  if (b.password) {
+    if (String(b.password).length < 8) throw new HttpError('The new password must be at least 8 characters.');
+    sets.push('password_hash = ?'); vals.push(await bcrypt.hash(String(b.password), 12));
+  }
+  if (sets.length) await pool.query(`UPDATE riders SET ${sets.join(', ')} WHERE id = ?`, [...vals, req.params.id]);
+  res.json({ ok: true });
+}));
+
+// ---------- waitlist and customers ----------
+r.get('/waitlist', wrap(async (_req, res) => {
+  const [rows] = await pool.query('SELECT id, name, phone, email, area_text, notified_at, created_at FROM waitlist ORDER BY notified_at IS NOT NULL, id DESC LIMIT 500');
+  res.json(rows);
+}));
+r.put('/waitlist/:id/notified', wrap(async (req, res) => {
+  await pool.query('UPDATE waitlist SET notified_at = NOW() WHERE id = ?', [req.params.id]);
+  res.json({ ok: true });
+}));
+r.get('/customers', wrap(async (_req, res) => {
+  const [rows] = await pool.query(
+    `SELECT c.id, c.name, c.phone, c.email, c.created_at, CONCAT(z.area, ', ', z.city) AS area,
+       (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) AS orders,
+       (SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id AND o.status = 'completed' AND o.payment_status = 'paid') AS paid_orders
+     FROM customers c JOIN zones z ON z.id = c.zone_id ORDER BY c.id DESC LIMIT 500`
+  );
+  res.json(rows);
 }));
 
 export default r;

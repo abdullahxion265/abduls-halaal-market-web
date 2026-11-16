@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import { Page, Notice, field, primaryBtn } from '../components/ui';
 import { getOrder, submitPayment } from '../api';
 import { useStore } from '../store';
@@ -34,6 +35,7 @@ export default function Order() {
     try {
       await submitPayment(orderNo, { phone, provider, reference: ref });
       await load(phone);
+      toast.success('Payment reference sent. We will verify it and confirm your order.');
     } catch (e2) {
       setErr(e2.message);
     } finally {

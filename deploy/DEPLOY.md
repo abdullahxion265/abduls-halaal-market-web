@@ -54,6 +54,7 @@ PUBLIC_URL=https://example.com
 TRUST_PROXY=1
 UPLOAD_DIR=/var/lib/halaal-market/uploads
 CORS_ORIGIN=
+PAYCHANGU_SECRET_KEY=<your PayChangu secret key, test key first>
 ```
 Also fill SMTP_*, SHOP_WHATSAPP and the SHOP_* contact lines when you have them. Leave `VITE_API_URL` empty for the client (same origin).
 
@@ -66,6 +67,14 @@ npm install --omit=dev
 npm run create-admin -- you@example.com "a password of 10 or more characters"
 cd ../client && npm install && npm run build
 ```
+
+## 6b. First riders, delivery area, PayChangu
+
+After the app is running (step 7): sign in at `https://example.com/admin`, then
+- Areas: open Machinjiri, set the real map centre and radius, save.
+- Riders: add your rider(s). They sign in at `https://example.com/rider` on their phone and must allow location access (the page needs HTTPS, which step 8 sets up).
+- PayChangu: with the test key, place an order as a customer, pick it up as the rider, press Pay now, and complete the test payment. The order must flip to Paid. Then switch `PAYCHANGU_SECRET_KEY` to the live key and run `pm2 reload halaal-market --update-env`.
+- PayChangu must be able to reach `https://example.com/api/payments/paychangu/callback` (a public https address). It cannot reach localhost.
 
 ## 7. Run it with PM2
 

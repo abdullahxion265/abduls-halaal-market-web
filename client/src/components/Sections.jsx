@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, MapPin, Search, Smartphone, Tag, Truck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MapPin, MessageCircle, Search, Smartphone, Tag } from 'lucide-react';
 import Img from './Img';
 import { getProducts } from '../api';
 import { money } from '../lib';
+import { FollowLinks } from './Footer';
 
 const pill = 'inline-flex min-h-11 items-center rounded-full px-6 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
 
@@ -100,10 +101,10 @@ export function Hero() {
       <div className="mx-auto grid min-h-[360px] max-w-[1280px] items-center gap-8 px-4 py-10 md:grid-cols-[55fr_45fr] md:px-8 md:py-8">
         <div className="text-white">
           <h1 className="text-[28px] font-bold leading-[1.15] tracking-[-0.02em] md:text-[32px] lg:text-[40px]">
-            Halaal dates, fresh fruit and staples, delivered across Malawi.
+            Halaal food and everyday essentials, delivered to your door.
           </h1>
           <p className="mt-3 max-w-md text-[15px] text-white/85">
-            Order online and pay by mobile money, or cash on delivery in Blantyre.
+            Rider delivery in Machinjiri, Blantyre, with more areas opening soon. Anywhere else in Malawi, book on WhatsApp.
           </p>
           <a href="#products" className={`${pill} mt-6 bg-white text-brand hover:bg-sand`}>Shop Now</a>
         </div>
@@ -171,14 +172,14 @@ export function Categories({ categories, onPick }) {
 }
 
 const POINTS = [
-  { icon: MapPin, title: 'Stocked in Blantyre and Ntcheu', text: 'Every product page shows where it ships from.' },
-  { icon: Smartphone, title: 'Pay by mobile money', text: 'Airtel Money or TNM Mpamba. Cash on delivery for home delivery in Blantyre.' },
-  { icon: Truck, title: 'Delivery across Malawi', text: 'Home delivery in Blantyre, courier everywhere else.' },
+  { icon: MapPin, title: 'Delivered by a rider', text: 'Create an account, drop a pin on the map, and a motorbike rider brings your order. You can watch the rider come to you.' },
+  { icon: Smartphone, title: 'Pay when the rider has your parcel', text: 'Pay securely by mobile money or card once the rider picks your order up. Cash on delivery unlocks after your first 3 orders.' },
+  { icon: MessageCircle, title: 'Outside our areas? Book on WhatsApp', text: 'Tap Book on WhatsApp on any product and we will arrange it with you.' },
 ];
 
 export function TrustStrip() {
   return (
-    <section className="mt-12 grid gap-6 rounded-xl bg-sand p-6 pb-6 md:grid-cols-3 md:p-10">
+    <section className="mt-12 grid gap-6 rounded-xl bg-sand p-6 md:grid-cols-3 md:p-10">
       {POINTS.map(({ icon: Icon, title, text }) => (
         <div key={title} className="flex gap-3">
           <Icon size={22} strokeWidth={1.75} className="mt-0.5 shrink-0 text-brand" aria-hidden="true" />
@@ -188,6 +189,18 @@ export function TrustStrip() {
           </div>
         </div>
       ))}
+    </section>
+  );
+}
+
+export function FollowStrip() {
+  return (
+    <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white p-6">
+      <div>
+        <h3 className="text-[16px] font-bold">Follow us</h3>
+        <p className="text-[14px] text-muted">New stock, daily deals and delivery areas are posted here first.</p>
+      </div>
+      <FollowLinks tone="dark" />
     </section>
   );
 }

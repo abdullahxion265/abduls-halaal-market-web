@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { getConfig, getVariants } from './api';
+import { getConfig, getVariants, getZones } from './api';
+import { useAccount } from './account';
 import { money } from './lib';
 
 const Ctx = createContext(null);
+export const StoreContext = Ctx;
 export const useStore = () => useContext(Ctx);
 
 const load = (key, fallback) => {
@@ -19,16 +21,32 @@ const save = (key, value) => {
 };
 
 export function StoreProvider({ children }) {
+  const { profile, api } = useAccount();
   const [items, setItems] = useState(() => load('ahm_cart', []));
   const [wished, setWished] = useState(() => new Set(load('ahm_wish', [])));
   const [notice, setNotice] = useState('');
-  const [shop, setShop] = useState({ name: "Abdul's Halaal Market", cities: [], hasDeals: false, unpaidHours: 24, airtel: '', mpamba: '', accountName: '' });
+  const [zones, setZones] = useState({ active: [], upcoming: [] });
+  const [shop, setShop] = useState({
+    name: "Abdul's Halaal Market", cities: [], hubCity: 'Blantyre', deliveryFee: 0, codUnlockOrders: 3, hasDeals: false,
+    paymentsReady: false, whatsapp: '0990852332', phone: '', email: '',
+    social: { facebook: '', whatsappGroup: '', tiktok: '' },
+  });
   const itemsRef = useRef(items);
   itemsRef.current = items;
+  const wishedRef = useRef(wished);
+  wishedRef.current = wished;
 
   useEffect(() => { save('ahm_cart', items); }, [items]);
   useEffect(() => { save('ahm_wish', [...wished]); }, [wished]);
-  useEffect(() => { getConfig().then(setShop).catch(() => {}); }, []);
+  useEffect(() => { getConfig().then(setShop).catch(() => {}); getZones().then(setZones).catch(() => {}); }, []);
+
+  // When a customer signs in, merge the wishlist saved on this device with the one saved on their account.
+  useEffect(() => {
+    if (!profile) return;
+    api('POST', '/me/wishlist/merge', { ids: [...wishedRef.current] })
+      .then((ids) => setWished(new Set(ids)))
+      .catch(() => {});
+  }, [profile?.id]);
 
   const add = (line, qty = 1) =>
     setItems((prev) => {
@@ -45,12 +63,15 @@ export function StoreProvider({ children }) {
     setItems((prev) => prev.map((x) => (x.variantId === variantId ? { ...x, qty: Math.max(1, Math.min(qty, x.stock ?? 99)) } : x)));
   const remove = (variantId) => setItems((prev) => prev.filter((x) => x.variantId !== variantId));
   const clear = () => setItems([]);
-  const toggleWish = (id) =>
+  const toggleWish = (id) => {
+    const had = wishedRef.current.has(id);
     setWished((prev) => {
       const next = new Set(prev);
-      next.has(id) ? next.delete(id) : next.add(id);
+      had ? next.delete(id) : next.add(id);
       return next;
     });
+    if (profile) api(had ? 'DELETE' : 'PUT', `/me/wishlist/${id}`).catch(() => {});
+  };
 
   // Re-checks the saved cart against the live catalogue: current prices, stock, and items that were removed.
   const refresh = useCallback(async () => {
@@ -86,7 +107,7 @@ export function StoreProvider({ children }) {
   const subtotal = items.reduce((n, x) => n + x.price * x.qty, 0);
 
   return (
-    <Ctx.Provider value={{ items, add, setQty, remove, clear, count, subtotal, wished, toggleWish, shop, refresh, notice, dismissNotice: () => setNotice('') }}>
+    <Ctx.Provider value={{ items, add, setQty, remove, clear, count, subtotal, wished, toggleWish, shop, zones, refresh, notice, dismissNotice: () => setNotice('') }}>
       {children}
     </Ctx.Provider>
   );

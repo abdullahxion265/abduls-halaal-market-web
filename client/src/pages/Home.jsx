@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Hero, SearchStrip, Categories, TrustStrip } from '../components/Sections';
+import { Hero, SearchStrip, Categories, TrustStrip, FollowStrip } from '../components/Sections';
 import ProductGrid from '../components/Products';
 import { getCategories, getProducts } from '../api';
 
@@ -87,7 +87,7 @@ export default function Home() {
           empty={filter === 'deals' && !q.trim() ? <>No deals right now. Special offers appear here, so check back soon. <Link to="/#products" className="font-semibold text-brand underline">See all products</Link></> : null}
         />
         <Categories categories={categories} onPick={pickCategory} />
-        <div className="pb-16"><TrustStrip /></div>
+        <div className="pb-16"><TrustStrip /><FollowStrip /></div>
       </div>
     </>
   );

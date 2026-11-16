@@ -1,31 +1,14 @@
-// Delivery rules. Edit here to change them.
-// Transport is paid by the buyer, so no delivery fee is added to the order total.
-export const UNPAID_HOURS = Number(process.env.UNPAID_HOURS) || 24;
-
-// Optional transport estimates shown to customers, as [low, high] in MK. Leave empty until you know real figures.
-// Key format: 'StockLocation>CustomerCity', for example: 'Blantyre>Lilongwe': [4000, 6000]
-const ESTIMATES = {};
-
-const estimateText = (origin, city) => {
-  const e = ESTIMATES[`${origin}>${city}`];
-  return e ? ` Estimated transport: MK ${e[0].toLocaleString('en-US')} to MK ${e[1].toLocaleString('en-US')}.` : '';
-};
-
+// Stock locations a product can be kept in (used by the admin form).
 export const CITIES = ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Ntcheu', 'Other'];
 
-export function deliveryFor(origins, city) {
-  return [...new Set(origins)].map((origin) => {
-    if (city !== origin) {
-      return { origin, method: 'courier', text: `Nationwide courier from ${origin}. You cover the courier cost.${estimateText(origin, city)}` };
-    }
-    if (origin === 'Blantyre') {
-      return { origin, method: 'home', text: `Home delivery within Blantyre. You cover the two-way transport fare.${estimateText(origin, city)}` };
-    }
-    return { origin, method: 'arrange', text: `This stock is held in ${origin}. We will call you to arrange handover.` };
-  });
-}
+// Only products kept in this town can be ordered online for now: the rider starts from here.
+export const HUB_CITY = process.env.HUB_CITY || 'Blantyre';
 
-export const methodOf = (lines) => {
-  const m = [...new Set(lines.map((l) => l.method))];
-  return m.length === 1 ? m[0] : 'mixed';
-};
+// Flat delivery fee in MK added to every order. Zero for now ("no fixed transport costs yet").
+export const DELIVERY_FEE = Number(process.env.DELIVERY_FEE) || 0;
+
+// A customer can pay cash on delivery once this many of their orders were completed and paid.
+export const COD_UNLOCK_ORDERS = Number(process.env.COD_UNLOCK_ORDERS) || 3;
+
+// Most orders a customer can have open (waiting or on the way) at once.
+export const MAX_OPEN_ORDERS = 3;

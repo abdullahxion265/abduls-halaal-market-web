@@ -4,9 +4,9 @@ import express from 'express';
 import pool from '../db.js';
 
 const PAGES = ['about', 'delivery', 'returns', 'terms', 'privacy', 'contact'];
-const PRIVATE = /^\/(admin|cart|checkout|order|track|wishlist)(\/|$)/;
+const PRIVATE = /^\/(admin|rider|cart|checkout|orders|account|login|register|wishlist)(\/|$)/;
 const DEFAULT_DESC =
-  'Dates, fresh fruit, flours and staples from Abdul\'s Halaal Market. Delivered across Malawi. Pay by mobile money, or cash on delivery in Blantyre.';
+  'Dates, fresh fruit, flours and staples from Abdul\'s Halaal Market. Rider delivery in Machinjiri, Blantyre. Book on WhatsApp from anywhere in Malawi.';
 
 const esc = (s) =>
   String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -53,7 +53,7 @@ export function mountClient(app) {
 
   app.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(
-      `User-agent: *\nDisallow: /admin\nDisallow: /cart\nDisallow: /checkout\nDisallow: /order\nDisallow: /track\n\nSitemap: ${originOf(req)}/sitemap.xml\n`
+      `User-agent: *\nDisallow: /admin\nDisallow: /rider\nDisallow: /cart\nDisallow: /checkout\nDisallow: /orders\nDisallow: /account\n\nSitemap: ${originOf(req)}/sitemap.xml\n`
     );
   });
 

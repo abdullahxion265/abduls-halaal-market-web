@@ -4,11 +4,21 @@ import { Trash2 } from 'lucide-react';
 import Img from '../components/Img';
 import { Page, Notice, Stepper, primaryBtn } from '../components/ui';
 import { useStore } from '../store';
+import { useAccount } from '../account';
 import { money } from '../lib';
 
 export default function Cart() {
-  const { items, setQty, remove, subtotal, refresh, notice, dismissNotice } = useStore();
+  const { items, setQty, remove, subtotal, refresh, notice, dismissNotice, shop } = useStore();
+  const { profile, ready } = useAccount();
   useEffect(() => { refresh(); }, []);
+  if (ready && !profile) {
+    return (
+      <Page>
+        <h1 className="text-[22px] font-bold md:text-[28px]">Your cart</h1>
+        <Notice>Sign in to order online. <Link to="/login" state={{ from: '/cart' }} className="font-semibold text-brand underline">Sign in</Link> or <Link to="/register" className="font-semibold text-brand underline">create an account</Link>. Not in our delivery areas? Tap Book on WhatsApp on any product.</Notice>
+      </Page>
+    );
+  }
 
   return (
     <Page>
@@ -50,7 +60,7 @@ export default function Cart() {
               <span className="font-bold">{money(subtotal)}</span>
             </div>
             <p className="mt-3 text-[12px] text-muted">
-              Transport is not included. We confirm the transport cost with you by phone or WhatsApp before dispatch.
+              {shop.deliveryFee > 0 ? `Delivery fee: ${money(shop.deliveryFee)}.` : 'No delivery fee for now.'} You pay once the rider has your parcel.
             </p>
             <Link to="/checkout" className={`${primaryBtn} mt-5 w-full`}>Go to checkout</Link>
           </aside>

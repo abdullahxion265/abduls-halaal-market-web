@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Plus, Trash2 } from 'lucide-react';
+import { ImagePlus, Loader2, Plus, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
 import Img from '../components/Img';
 import { Notice, field, primaryBtn } from '../components/ui';
 import { money } from '../lib';
@@ -9,15 +10,23 @@ import { useApi } from './Auth';
 
 export function ProductsList() {
   const api = useApi();
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(null);
   const [err, setErr] = useState('');
   useEffect(() => { api('GET', '/products').then(setItems).catch((e) => setErr(e.message)); }, [api]);
+  const noPhoto = items ? items.filter((p) => !p.image_url).length : 0;
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <h1 className="text-[22px] font-bold md:text-[28px]">Products</h1>
-        <Link to="/admin/products/new" className={primaryBtn}>New product</Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[22px] font-bold md:text-[28px]">Products</h1>
+          {items && (
+            <p className="text-[13px] text-muted">
+              {items.length} products{noPhoto > 0 && <>, <span className="font-semibold text-amber-800">{noPhoto} without a photo</span></>}
+            </p>
+          )}
+        </div>
+        <Link to="/admin/products/new" className={`${primaryBtn} gap-1.5`}><Plus size={16} strokeWidth={2} aria-hidden="true" /> New product</Link>
       </div>
       {err && <Notice tone="error">{err}</Notice>}
       <div className="mt-5 overflow-x-auto rounded-xl border border-line bg-white">
@@ -26,17 +35,25 @@ export function ProductsList() {
             <tr>{['', 'Product', 'Category', 'Price', 'Stock', 'Shown'].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {items.map((p) => (
+            {(items || []).map((p) => (
               <tr key={p.id} className="hover:bg-cream">
-                <td className="px-4 py-2"><div className="h-12 w-12 overflow-hidden rounded-lg bg-sand-deep"><Img src={p.image_url} alt="" className="h-full w-full" /></div></td>
-                <td className="px-4 py-2"><Link to={`/admin/products/${p.id}`} className="font-semibold text-brand underline">{p.name}</Link><br /><span className="text-[12px] text-muted">From {p.origin}</span></td>
+                <td className="px-4 py-2">
+                  <Link to={`/admin/products/${p.id}`} aria-label={`Edit ${p.name}`} className="grid h-12 w-12 place-items-center overflow-hidden rounded-lg border border-dashed border-line-strong bg-sand-deep text-muted">
+                    {p.image_url ? <Img src={p.image_url} alt="" className="h-full w-full" /> : <ImagePlus size={18} strokeWidth={1.75} aria-hidden="true" />}
+                  </Link>
+                </td>
+                <td className="px-4 py-2">
+                  <Link to={`/admin/products/${p.id}`} className="font-semibold text-brand underline">{p.name}</Link>
+                  <br /><span className="text-[12px] text-muted">From {p.origin}</span>
+                  {!p.image_url && <span className="ml-2 text-[12px] font-semibold text-amber-800">No photo yet</span>}
+                </td>
                 <td className="px-4 py-2">{p.category}</td>
                 <td className="px-4 py-2">{p.price_from == null ? 'No options' : Number(p.price_from) === Number(p.price_to) ? money(p.price_from) : `${money(p.price_from)} to ${money(p.price_to)}`}</td>
                 <td className="px-4 py-2">{Number(p.stock) === 0 ? <span className="font-semibold text-red-800">Sold out</span> : p.stock}</td>
                 <td className="px-4 py-2">{p.is_active ? 'Yes' : 'Hidden'}{p.is_deal ? ', deal' : ''}</td>
               </tr>
             ))}
-            {!items.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted">No products yet.</td></tr>}
+            {items && !items.length && <tr><td colSpan={6} className="px-4 py-8 text-center text-muted">No products yet. Tap New product to add the first one.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -47,6 +64,11 @@ export function ProductsList() {
 const EMPTY = { name: '', category_id: '', subtitle: '', description: '', origin: '', note: '', is_deal: false, is_active: true, variants: [{ label: '', price: '', stock: '' }] };
 const ORIGINS_FALLBACK = ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Ntcheu'];
 const LABEL_CHIPS = ['Each', '250g', '500g', '1kg', 'Pack', 'Dozen'];
+const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_BYTES = 5 * 1024 * 1024;
+const MAX_FILES = 6;
+const Label = ({ htmlFor, children }) => <label htmlFor={htmlFor} className="mb-1 block text-[13px] font-semibold">{children}</label>;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 // Generates one row per size (and colour), so clothes and shoes do not have to be typed row by row.
 function QuickAdd({ onAdd }) {
@@ -63,6 +85,7 @@ function QuickAdd({ onAdd }) {
       for (const sz of ss) rows.push({ label: c ? `${c}, size ${sz}` : `Size ${sz}`, price, stock });
     }
     onAdd(rows);
+    toast.success(`${plural(rows.length, 'row')} added. Check the prices and stock.`);
     setSizes('');
     setColours('');
   };
@@ -92,7 +115,23 @@ function checkOptions(vs) {
   }
   return '';
 }
-const Label = ({ htmlFor, children }) => <label htmlFor={htmlFor} className="mb-1 block text-[13px] font-semibold">{children}</label>;
+
+function Thumb({ src, main, onMakeMain, onRemove }) {
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-lg border border-line bg-sand-deep">
+      <Img src={src} alt="" className="h-full w-full" />
+      {main && <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-0.5 text-[11px] font-semibold text-white">Main</span>}
+      <button type="button" aria-label="Remove photo" onClick={onRemove} className="absolute right-1.5 top-1.5 grid h-10 w-10 place-items-center rounded-full bg-white/90 text-ink transition-colors duration-150 hover:text-red-800">
+        <Trash2 size={18} strokeWidth={1.75} />
+      </button>
+      {!main && onMakeMain && (
+        <button type="button" onClick={onMakeMain} className="absolute inset-x-1.5 bottom-1.5 min-h-10 rounded-full bg-white/90 text-[12px] font-semibold text-brand transition-colors duration-150 hover:bg-white">
+          Make main
+        </button>
+      )}
+    </div>
+  );
+}
 
 export function ProductForm() {
   const { id } = useParams();
@@ -104,9 +143,14 @@ export function ProductForm() {
   const [cats, setCats] = useState([]);
   const [p, setP] = useState(EMPTY);
   const [images, setImages] = useState([]);
-  const [msg, setMsg] = useState('');
+  const [staged, setStaged] = useState([]);
+  const [uploading, setUploading] = useState(0);
+  const [drag, setDrag] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const stagedRef = useRef([]);
+  stagedRef.current = staged;
+  useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
   const originList = [...new Set([...(origins.length ? origins : ORIGINS_FALLBACK), p.origin].filter(Boolean))];
 
   const load = () =>
@@ -128,11 +172,59 @@ export function ProductForm() {
     });
   const setV = (i, k, val) => setP({ ...p, variants: p.variants.map((v, n) => (n === i ? { ...v, [k]: val } : v)) });
 
+  // ---- photos ----
+  const sendPhotos = (productId, files) => {
+    const fd = new FormData();
+    files.forEach((f) => fd.append('images', f));
+    const req = api('POST', `/products/${productId}/images`, fd);
+    toast.promise(req, {
+      loading: `Uploading ${plural(files.length, 'photo')}...`,
+      success: `${plural(files.length, 'photo')} added`,
+      error: (e) => e.message || 'Upload failed',
+    });
+    return req;
+  };
+  const upload = async (files) => {
+    setUploading((c) => c + files.length);
+    try {
+      await sendPhotos(id, files);
+      await load();
+    } catch {} finally {
+      setUploading((c) => c - files.length);
+    }
+  };
+  const addFiles = (picked) => {
+    const ok = [];
+    for (const f of picked) {
+      if (!OK_TYPES.includes(f.type)) toast.error(`${f.name}: use a JPG, PNG or WebP image.`);
+      else if (f.size > MAX_BYTES) toast.error(`${f.name} is over 5 MB. Choose a smaller photo.`);
+      else ok.push(f);
+    }
+    const room = isNew ? MAX_FILES - staged.length : MAX_FILES;
+    if (ok.length > room) toast.error(`You can add up to ${MAX_FILES} photos at a time${isNew ? '. Add more after creating the product' : ''}.`);
+    const take = ok.slice(0, Math.max(room, 0));
+    if (!take.length) return;
+    if (isNew) setStaged((cur) => [...cur, ...take.map((file) => ({ file, url: URL.createObjectURL(file) }))]);
+    else upload(take);
+  };
+  const removeStaged = (n) => {
+    URL.revokeObjectURL(staged[n].url);
+    setStaged((cur) => cur.filter((_, i) => i !== n));
+  };
+  const run = async (fn, okMsg) => {
+    try {
+      await fn();
+      await load();
+      toast.success(okMsg);
+    } catch (e) {
+      toast.error(e.message, { duration: 7000 });
+    }
+  };
+
   const save = async (e) => {
     e.preventDefault();
-    setErr(''); setMsg('');
     const problem = checkOptions(p.variants);
-    if (problem) return setErr(problem);
+    if (problem) return toast.error(problem, { duration: 7000 });
     setBusy(true);
     try {
       const body = {
@@ -142,40 +234,39 @@ export function ProductForm() {
       };
       if (isNew) {
         const { id: newId } = await api('POST', '/products', body);
+        toast.success('Product created');
+        if (staged.length) {
+          try { await sendPhotos(newId, staged.map((s) => s.file)); } catch {}
+        }
         nav(`/admin/products/${newId}`, { replace: true });
       } else {
         await api('PUT', `/products/${id}`, body);
         await load();
-        setMsg('Saved.');
+        toast.success('Changes saved');
       }
     } catch (e2) {
-      setErr(e2.message);
+      toast.error(e2.message, { duration: 7000 });
     } finally {
       setBusy(false);
     }
   };
 
-  const run = async (fn) => {
-    setErr(''); setMsg('');
-    try { await fn(); await load(); } catch (e) { setErr(e.message); }
-  };
-  const onFiles = (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (!files.length) return;
-    const fd = new FormData();
-    files.forEach((f) => fd.append('images', f));
-    run(() => api('POST', `/products/${id}/images`, fd));
-  };
   const remove = async () => {
     if (!window.confirm(`Delete ${p.name}? Past orders keep their item details.`)) return;
-    try { await api('DELETE', `/products/${id}`); nav('/admin/products', { replace: true }); } catch (e) { setErr(e.message); }
+    try {
+      await api('DELETE', `/products/${id}`);
+      toast.success('Product deleted');
+      nav('/admin/products', { replace: true });
+    } catch (e) {
+      toast.error(e.message, { duration: 7000 });
+    }
   };
 
   return (
     <>
       <Link to="/admin/products" className="text-[13px] font-semibold text-brand underline">All products</Link>
       <h1 className="mt-2 text-[22px] font-bold md:text-[28px]">{isNew ? 'New product' : p.name || 'Edit product'}</h1>
+      {err && <Notice tone="error">{err}</Notice>}
 
       <form onSubmit={save} className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
@@ -199,8 +290,8 @@ export function ProductForm() {
             <div className="sm:col-span-2"><Label htmlFor="s">Short line under the name</Label><input id="s" value={p.subtitle} onChange={set('subtitle')} className={field} /></div>
             <div className="sm:col-span-2"><Label htmlFor="d">Description</Label><textarea id="d" rows={4} value={p.description} onChange={set('description')} className={field} /></div>
             <div className="sm:col-span-2"><Label htmlFor="nt">Customer note (for example, Sent unripe.)</Label><input id="nt" value={p.note} onChange={set('note')} className={field} /></div>
-            <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_active} onChange={set('is_active')} className="accent-[var(--color-brand)]" /> Show in the shop</label>
-            <label className="flex items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_deal} onChange={set('is_deal')} className="accent-[var(--color-brand)]" /> Daily deal</label>
+            <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_active} onChange={set('is_active')} className="accent-[var(--color-brand)]" /> Show in the shop</label>
+            <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_deal} onChange={set('is_deal')} className="accent-[var(--color-brand)]" /> Daily deal</label>
           </section>
 
           <section className="rounded-xl border border-line bg-white p-5">
@@ -234,35 +325,44 @@ export function ProductForm() {
 
         <div className="space-y-6">
           <section className="rounded-xl border border-line bg-white p-5">
-            <button disabled={busy} className={`${primaryBtn} w-full`}>{busy ? 'Saving' : isNew ? 'Create product' : 'Save changes'}</button>
-            {msg && <p className="mt-3 text-[13px] font-semibold text-brand" role="status">{msg}</p>}
-            {err && <Notice tone="error">{err}</Notice>}
-            {!isNew && <button type="button" onClick={remove} className="mt-4 text-[13px] font-semibold text-red-800 underline">Delete product</button>}
+            <button disabled={busy} className={`${primaryBtn} w-full`}>{busy ? 'Saving...' : isNew ? 'Create product' : 'Save changes'}</button>
+            {!isNew && <button type="button" onClick={remove} className="mt-3 inline-flex min-h-11 items-center text-[13px] font-semibold text-red-800 underline">Delete product</button>}
           </section>
 
-          <section className="rounded-xl border border-line bg-white p-5">
+          <section
+            onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={(e) => { e.preventDefault(); setDrag(false); addFiles([...e.dataTransfer.files]); }}
+            className={`rounded-xl border p-5 transition-colors duration-150 ${drag ? 'border-brand bg-sand' : 'border-line bg-white'}`}
+          >
             <h2 className="text-[16px] font-bold">Photos</h2>
-            {isNew ? (
-              <p className="mt-2 text-[13px] text-muted">Create the product first, then add photos.</p>
-            ) : (
-              <>
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  {images.map((im, n) => (
-                    <div key={im.id} className="rounded-lg border border-line p-2">
-                      <div className="aspect-square overflow-hidden rounded-md bg-sand-deep"><Img src={im.url} alt="" className="h-full w-full" /></div>
-                      <div className="mt-2 flex items-center justify-between text-[12px]">
-                        {n === 0 ? <span className="font-semibold text-brand">Main photo</span> : <button type="button" onClick={() => run(() => api('POST', `/products/${id}/images/${im.id}/primary`))} className="font-semibold text-brand underline">Make main</button>}
-                        <button type="button" onClick={() => run(() => api('DELETE', `/products/${id}/images/${im.id}`))} className="text-red-800 underline">Remove</button>
-                      </div>
-                    </div>
+            <p className="mt-1 text-[12px] text-muted">The first photo is the one shown in the shop. Drag photos here or tap the + tile. JPG, PNG or WebP, up to 5 MB each.</p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              {isNew
+                ? staged.map((s, n) => <Thumb key={s.url} src={s.url} main={n === 0} onRemove={() => removeStaged(n)} />)
+                : images.map((im, n) => (
+                    <Thumb
+                      key={im.id}
+                      src={im.url}
+                      main={n === 0}
+                      onMakeMain={() => run(() => api('POST', `/products/${id}/images/${im.id}/primary`), 'Main photo updated')}
+                      onRemove={() => window.confirm('Remove this photo?') && run(() => api('DELETE', `/products/${id}/images/${im.id}`), 'Photo removed')}
+                    />
                   ))}
+              {Array.from({ length: uploading }, (_, i) => (
+                <div key={`u${i}`} className="grid aspect-square place-items-center rounded-lg border border-line bg-sand-deep" role="status" aria-label="Uploading photo">
+                  <Loader2 size={22} className="animate-spin text-brand" aria-hidden="true" />
                 </div>
-                <label className="mt-4 block">
-                  <span className="mb-1 block text-[13px] font-semibold">Add photos (JPG, PNG or WebP, up to 5 MB each)</span>
-                  <input type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={onFiles} className="block w-full text-[13px]" />
-                </label>
-              </>
-            )}
+              ))}
+              <label className="grid aspect-square cursor-pointer place-items-center rounded-lg border-2 border-dashed border-line-strong text-muted transition-colors duration-150 focus-within:border-brand focus-within:text-brand hover:border-brand hover:text-brand">
+                <span className="flex flex-col items-center gap-1 text-center text-[13px] font-semibold">
+                  <ImagePlus size={26} strokeWidth={1.75} aria-hidden="true" />
+                  Add photo
+                </span>
+                <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label="Add photos" onChange={(e) => { addFiles([...e.target.files]); e.target.value = ''; }} />
+              </label>
+            </div>
+            {isNew && staged.length > 0 && <p className="mt-3 text-[12px] text-muted">These upload when you press Create product.</p>}
           </section>
         </div>
       </form>

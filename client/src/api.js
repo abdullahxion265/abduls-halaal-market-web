@@ -12,15 +12,11 @@ async function request(method, path, body) {
 }
 
 export const getConfig = () => request('GET', '/api/config');
+export const getZones = () => request('GET', '/api/zones');
+export const joinWaitlist = (body) => request('POST', '/api/waitlist', body);
 export const getCategories = () => request('GET', '/api/categories');
 export const getProduct = (slug) => request('GET', `/api/products/${encodeURIComponent(slug)}`);
-export const getDelivery = (city, origins) =>
-  request('GET', `/api/delivery?city=${encodeURIComponent(city)}&origins=${encodeURIComponent(origins)}`);
-export const createOrder = (body) => request('POST', '/api/orders', body);
-export const getOrder = (orderNo, phone) =>
-  request('GET', `/api/orders/${encodeURIComponent(orderNo)}?phone=${encodeURIComponent(phone)}`);
-export const submitPayment = (orderNo, body) =>
-  request('POST', `/api/orders/${encodeURIComponent(orderNo)}/payment`, body);
+export const getVariants = (ids) => request('GET', `/api/variants?ids=${ids.join(',')}`);
 
 export function getProducts({ filter = 'all', q, limit, offset, ids, sort, min, max }) {
   const p = new URLSearchParams({ limit, offset });
@@ -33,5 +29,3 @@ export function getProducts({ filter = 'all', q, limit, offset, ids, sort, min, 
   else if (filter !== 'all') p.set('category', filter);
   return request('GET', `/api/products?${p}`);
 }
-
-export const getVariants = (ids) => request('GET', `/api/variants?ids=${ids.join(',')}`);

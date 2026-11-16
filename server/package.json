@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node index.js",
     "dev": "node --watch index.js",
-    "create-admin": "node scripts/create-admin.js"
+    "create-admin": "node scripts/create-admin.js",
+    "reset-customer": "node scripts/reset-customer.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

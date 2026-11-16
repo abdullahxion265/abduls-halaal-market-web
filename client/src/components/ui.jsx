@@ -30,3 +30,11 @@ export function Stepper({ value, max, onChange }) {
     </div>
   );
 }
+
+export const MapSkeleton = ({ className = 'h-72' }) => (
+  <div className={`grid animate-pulse place-items-center rounded-xl border border-line bg-sand-deep text-[13px] text-muted ${className}`}>Loading map...</div>
+);
+
+export const Chip = ({ children, tone }) => (
+  <span className={`rounded-full border px-3 py-1 text-[12px] font-semibold ${tone === 'warn' ? 'border-amber-400 bg-amber-50 text-amber-900' : tone === 'good' ? 'border-green-700/30 bg-green-50 text-green-900' : 'border-line-strong bg-white'}`}>{children}</span>
+);

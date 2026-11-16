@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { MapPin, Info } from 'lucide-react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Info, MapPin, MessageCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import Img from '../components/Img';
 import { Page, Notice, Stepper, primaryBtn } from '../components/ui';
 import { getProduct } from '../api';
 import { useStore } from '../store';
-import { money } from '../lib';
+import { useOrdering } from '../ordering';
+import { money, waBook } from '../lib';
 import { track } from '../pixel';
 
 export default function Product() {
   const { slug } = useParams();
-  const { add } = useStore();
+  const { add, shop } = useStore();
+  const { canOrder, reason } = useOrdering();
+  const nav = useNavigate();
   const [p, setP] = useState(null);
   const [err, setErr] = useState('');
   const [vid, setVid] = useState(null);
@@ -39,6 +43,8 @@ export default function Product() {
   const v = p.variants.find((x) => x.id === vid);
   const soldOut = !v || v.stock < 1;
   const pics = p.images?.length ? p.images : [p.image_url];
+  const orderable = canOrder(p.origin);
+  const why = reason(p.origin);
 
   const onAdd = () => {
     add({
@@ -46,6 +52,7 @@ export default function Product() {
       image: p.image_url, origin: p.origin, note: p.note, stock: v.stock,
     }, qty);
     track('AddToCart', { content_ids: [String(p.id)], content_type: 'product', value: v.price * qty, currency: 'MWK' });
+    toast.success(`${p.name} (${v.label}) added to cart`, { action: { label: 'View cart', onClick: () => nav('/cart') } });
     setAdded(true);
   };
 
@@ -102,15 +109,36 @@ export default function Product() {
 
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {v && !soldOut && <Stepper value={qty} max={v.stock} onChange={(n) => { setQty(n); setAdded(false); }} />}
-            <button disabled={soldOut} onClick={onAdd} className={primaryBtn}>
-              {soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart'}
-            </button>
-            {added && <Link to="/cart" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand underline">View cart</Link>}
+            {orderable ? (
+              <>
+                <button disabled={soldOut} onClick={onAdd} className={primaryBtn}>
+                  {soldOut ? 'Sold out' : added ? 'Added to cart' : 'Add to cart'}
+                </button>
+                {added && <Link to="/cart" className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand underline">View cart</Link>}
+              </>
+            ) : (
+              <a
+                href={waBook(shop.whatsapp, p.name, v ? `${v.label}${qty > 1 ? ` x${qty}` : ''}` : '', v ? v.price * qty : 0)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${primaryBtn} gap-2`}
+              >
+                <MessageCircle size={16} strokeWidth={1.75} aria-hidden="true" /> Book on WhatsApp
+              </a>
+            )}
           </div>
           {v && v.stock > 0 && v.stock <= 5 && <p className="mt-2 text-[12px] text-muted">Only {v.stock} left.</p>}
 
+          {!orderable && (
+            <p className="mt-4 rounded-lg bg-sand p-3 text-[13px]">
+              {why === 'guest' && (<>Online ordering is for registered customers in our delivery areas. <Link to="/register" className="font-semibold text-brand underline">Create an account</Link> or <Link to="/login" className="font-semibold text-brand underline">sign in</Link>, or book this on WhatsApp.</>)}
+              {why === 'zone' && 'We do not deliver to your area yet. Book this on WhatsApp and we will arrange it with you.'}
+              {why === 'origin' && `This item is kept outside ${shop.hubCity}, so a rider cannot deliver it yet. Book it on WhatsApp and we will arrange it.`}
+            </p>
+          )}
+
           <ul className="mt-6 space-y-2 border-t border-line pt-5 text-[14px] text-muted">
-            <li className="flex items-center gap-2"><MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> Dispatched from {p.origin}</li>
+            <li className="flex items-center gap-2"><MapPin size={16} strokeWidth={1.75} aria-hidden="true" /> Kept in {p.origin}</li>
             {p.note && <li className="flex items-center gap-2"><Info size={16} strokeWidth={1.75} aria-hidden="true" /> {p.note}</li>}
           </ul>
           {p.description && <p className="mt-5 max-w-prose text-[15px] leading-relaxed">{p.description}</p>}
