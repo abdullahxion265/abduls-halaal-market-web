@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Routes, Route, Link, Navigate } from 'react-router-dom';
 import Layout from './components/Layout';
-import { Page, Notice } from './components/ui';
+import { Page, primaryBtn } from './components/ui';
 import { RequireCustomer } from './account';
 import Home from './pages/Home';
 import Product from './pages/Product';
@@ -36,8 +36,28 @@ const RiderHome = lazy(() => import('./rider/RiderHome'));
 
 const NotFound = () => (
   <Page>
-    <h1 className="text-[22px] font-bold md:text-[28px]">Page not found</h1>
-    <Notice>That page does not exist. <Link to="/" className="font-semibold text-brand underline">Back to the shop</Link></Notice>
+    <div className="mx-auto my-8 max-w-lg rounded-3xl border border-line bg-sand p-8 text-center sm:p-12">
+      <span className="inline-flex items-center rounded-full bg-brand/10 px-3.5 py-1 text-[12px] font-bold tracking-wider text-brand uppercase">
+        Error 404
+      </span>
+      <h1 className="mt-4 text-[26px] font-bold tracking-tight text-ink md:text-[32px]">
+        We couldn&apos;t find that aisle
+      </h1>
+      <p className="mt-2.5 text-[14px] leading-relaxed text-muted">
+        The link may have moved or the page no longer exists. Head back to browse fresh Halaal groceries and everyday essentials.
+      </p>
+      <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+        <Link to="/" className={primaryBtn}>
+          Back to the shop
+        </Link>
+        <Link
+          to="/contact"
+          className="inline-flex min-h-11 items-center justify-center rounded-full border border-line-strong bg-white px-6 text-[13px] font-semibold text-ink transition-colors hover:border-brand hover:text-brand"
+        >
+          Contact support
+        </Link>
+      </div>
+    </div>
   </Page>
 );
 
