@@ -13,7 +13,7 @@ export default function Login() {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
-  if (session) return <Navigate to="/admin/orders" replace />;
+  if (session) return <Navigate to="/admin/products" replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -28,7 +28,7 @@ export default function Login() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Could not sign in.');
       login(data);
-      nav(state?.from || '/admin/orders', { replace: true });
+      nav(state?.from || '/admin/products', { replace: true });
     } catch (e2) {
       setErr(e2.message);
     } finally {

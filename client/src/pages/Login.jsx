@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Page, field, primaryBtn } from '../components/ui';
+import { Notice, Page, field, primaryBtn } from '../components/ui';
 import { useAccount } from '../account';
 import { useStore } from '../store';
 import { waLink } from '../lib';
@@ -14,17 +14,20 @@ export default function Login() {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   if (profile) return <Navigate to={state?.from || '/account'} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setError('');
     try {
       const data = await api('POST', '/auth/login', { phone, password });
       signIn(data);
       toast.success(`Welcome back, ${data.profile.name.split(' ')[0]}`);
       nav(state?.from || '/', { replace: true });
     } catch (e2) {
+      setError(e2.message);
       toast.error(e2.message, { duration: 7000 });
     } finally {
       setBusy(false);
@@ -44,6 +47,7 @@ export default function Login() {
             <label htmlFor="pw" className="mb-1 block text-[13px] font-semibold">Password</label>
             <input id="pw" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} />
           </div>
+          {error && <Notice tone="error">{error}</Notice>}
           <button disabled={busy} className={`${primaryBtn} w-full`}>{busy ? 'Signing in...' : 'Sign in'}</button>
         </form>
         <p className="mt-4 text-[14px] text-muted">

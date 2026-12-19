@@ -105,9 +105,9 @@ CREATE TABLE IF NOT EXISTS waitlist (
   FOREIGN KEY (zone_id) REFERENCES zones(id) ON DELETE SET NULL
 );
 
--- Machinjiri's centre is an APPROXIMATE guess: set the real one in Admin, Delivery areas.
+-- Machinjiri's centre is an APPROXIMATE position (north-east of the city centre): set the real one in Admin, Delivery areas.
 INSERT IGNORE INTO zones (city, area, active, center_lat, center_lng, radius_m, activated_at) VALUES
-('Blantyre', 'Machinjiri', 1, -15.8100, 35.0800, 5000, NOW()),
+('Blantyre', 'Machinjiri', 1, -15.7167, 35.0500, 6000, NOW()),
 ('Blantyre', 'Chilobwe', 0, NULL, NULL, 3000, NULL),
 ('Blantyre', 'Manase', 0, NULL, NULL, 2500, NULL),
 ('Blantyre', 'Chileka', 0, NULL, NULL, 3500, NULL),

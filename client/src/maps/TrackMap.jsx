@@ -4,25 +4,28 @@ import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ATTRIBUTION, TILE_URL, pinIcon } from './common';
 
-function Fit({ points }) {
+// Fits the view when the map first opens or the rider first appears. After that it leaves the view alone,
+// so zooming and panning are not undone every time the rider's position updates.
+function Fit({ dest, rider }) {
   const map = useMap();
-  const key = points.map((p) => `${p[0].toFixed(4)},${p[1].toFixed(4)}`).join('|');
+  const hasRider = rider && rider.lat != null;
   useEffect(() => {
-    if (points.length === 1) map.setView(points[0], 16);
-    else map.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 17 });
-  }, [key]);
+    const pts = [[dest.lat, dest.lng], ...(hasRider ? [[rider.lat, rider.lng]] : [])];
+    if (pts.length === 1) map.setView(pts[0], 16);
+    else map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 17 });
+  }, [dest.lat, dest.lng, !!hasRider]);
   return null;
 }
 
 // The buyer's view: their delivery pin and the rider's last reported position.
 export default function TrackMap({ dest, rider, className = 'h-72' }) {
-  const points = [[dest.lat, dest.lng], ...(rider && rider.lat != null ? [[rider.lat, rider.lng]] : [])];
+  const hasRider = rider && rider.lat != null;
   return (
-    <MapContainer center={points[0]} zoom={16} scrollWheelZoom={false} className={`${className} w-full rounded-xl border border-line`}>
+    <MapContainer center={[dest.lat, dest.lng]} zoom={16} scrollWheelZoom={false} className={`${className} w-full rounded-xl border border-line`}>
       <TileLayer url={TILE_URL} attribution={ATTRIBUTION} />
-      <Marker position={points[0]} icon={pinIcon('green')}><Popup>Your delivery location</Popup></Marker>
-      {points[1] && <Marker position={points[1]} icon={pinIcon('amber')}><Popup>{rider.name || 'Your rider'}</Popup></Marker>}
-      <Fit points={points} />
+      <Marker position={[dest.lat, dest.lng]} icon={pinIcon('green')}><Popup>Your delivery location</Popup></Marker>
+      {hasRider && <Marker position={[rider.lat, rider.lng]} icon={pinIcon('amber')}><Popup>{rider.name || 'Your rider'}</Popup></Marker>}
+      <Fit dest={dest} rider={rider} />
     </MapContainer>
   );
 }

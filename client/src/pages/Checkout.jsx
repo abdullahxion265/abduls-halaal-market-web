@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { MapSkeleton, Notice, Page, field, primaryBtn } from '../components/ui';
 import { useAccount } from '../account';
 import { useStore } from '../store';
-import { zoneFor } from '../geo';
+import { fmtDist, haversine, zoneFor } from '../geo';
 import { money } from '../lib';
 import { track } from '../pixel';
 
@@ -22,10 +22,14 @@ export default function Checkout() {
   const [save, setSave] = useState(true);
   const [pay, setPay] = useState('online');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   const hub = shop.hubCity || 'Blantyre';
   const blocked = items.filter((i) => i.origin !== hub);
   const zone = pin ? zoneFor(pin.lat, pin.lng, zones.active) : null;
+  const nearest = pin && !zone && zones.active.length
+    ? zones.active.map((z) => ({ z, d: haversine(pin.lat, pin.lng, z.center_lat, z.center_lng) - z.radius_m })).sort((a, b) => a.d - b.d)[0]
+    : null;
   const fee = shop.deliveryFee || 0;
   const total = subtotal + fee;
   const need = Math.max(0, profile.cod_unlock_at - profile.paid_orders);
@@ -53,6 +57,7 @@ export default function Checkout() {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setError('');
     try {
       const r = await api('POST', '/me/orders', {
         items: items.map((i) => ({ variantId: i.variantId, qty: i.qty })),
@@ -64,6 +69,7 @@ export default function Checkout() {
       clear();
       refreshProfile().catch(() => {});
     } catch (e2) {
+      setError(e2.message);
       toast.error(e2.message, { duration: 8000 });
     } finally {
       setBusy(false);
@@ -94,7 +100,7 @@ export default function Checkout() {
               </Suspense>
               {!pin && <p className="mt-2 text-[13px] font-semibold text-amber-800">Place the pin to continue.</p>}
               {pin && zone && <p className="mt-2 text-[13px] font-semibold text-brand">Delivery area: {zone.name}</p>}
-              {pin && !zone && <p className="mt-2 text-[13px] font-semibold text-red-800">This pin is outside the areas we deliver to. Move it, or book on WhatsApp.</p>}
+              {pin && !zone && nearest && <p className="mt-2 text-[13px] font-semibold text-red-800">This pin is about {fmtDist(nearest.d)} outside {nearest.z.name}. Move the pin, or tap Use my current location if you are at your door. Not in our area? Book on WhatsApp.</p>}
             </div>
             <div className="mt-5 grid gap-4">
               <div><Label htmlFor="a">Address</Label><input id="a" required value={address} onChange={(e) => setAddress(e.target.value)} className={field} /></div>
@@ -142,6 +148,7 @@ export default function Checkout() {
             <div className="flex justify-between"><span>Delivery</span><span>{fee > 0 ? money(fee) : 'Free for now'}</span></div>
             <div className="flex justify-between text-[15px] font-bold"><span>Total</span><span className="text-brand">{money(total)}</span></div>
           </div>
+          {error && <Notice tone="error">{error}</Notice>}
           <button type="submit" disabled={busy || !ready} className={`${primaryBtn} mt-5 w-full`}>{busy ? 'Placing order...' : 'Place order'}</button>
           {!ready && <p className="mt-2 text-[12px] text-muted">Place the pin inside a delivery area and fill in your address to continue.</p>}
         </aside>

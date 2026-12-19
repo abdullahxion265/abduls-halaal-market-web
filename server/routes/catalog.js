@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import pool from '../db.js';
-import { CITIES, HUB_CITY, DELIVERY_FEE, COD_UNLOCK_ORDERS } from '../delivery.js';
-import { paychanguReady } from '../paychangu.js';
+import { DISTRICTS } from '../shop.js';
 import { wrap } from '../util.js';
 
 const r = Router();
@@ -12,8 +11,14 @@ async function withVariants(items) {
     'SELECT id, product_id, label, price, stock FROM product_variants WHERE product_id IN (?) ORDER BY price',
     [items.map((i) => i.id)]
   );
+  const [pc] = await pool.query(
+    `SELECT pc.product_id, pc.courier_id FROM product_couriers pc
+     JOIN couriers c ON c.id = pc.courier_id AND c.is_active = 1 WHERE pc.product_id IN (?)`,
+    [items.map((i) => i.id)]
+  );
   return items.map((i) => ({
     ...i,
+    couriers: pc.filter((x) => x.product_id === i.id).map((x) => x.courier_id),
     variants: vs
       .filter((v) => v.product_id === i.id)
       .map((v) => ({ id: v.id, label: v.label, price: Number(v.price), stock: v.stock })),
@@ -22,14 +27,13 @@ async function withVariants(items) {
 
 r.get('/config', wrap(async (_req, res) => {
   const [[{ d }]] = await pool.query('SELECT EXISTS(SELECT 1 FROM products WHERE is_deal = 1 AND is_active = 1) AS d');
+  const [cs] = await pool.query('SELECT id, name FROM couriers WHERE is_active = 1 ORDER BY sort, id');
+  const [cd] = await pool.query('SELECT courier_id, district FROM courier_districts');
   res.json({
     name: "Abdul's Halaal Market",
-    cities: CITIES,
-    hubCity: HUB_CITY,
-    deliveryFee: DELIVERY_FEE,
-    codUnlockOrders: COD_UNLOCK_ORDERS,
+    districts: DISTRICTS,
+    couriers: cs.map((x) => ({ id: x.id, name: x.name, districts: cd.filter((y) => y.courier_id === x.id).map((y) => y.district) })),
     hasDeals: !!d,
-    paymentsReady: paychanguReady(),
     whatsapp: process.env.SHOP_WHATSAPP || '0990852332',
     phone: process.env.SHOP_PHONE || '',
     email: process.env.SHOP_EMAIL || '',
@@ -92,16 +96,26 @@ r.get('/products/:slug', wrap(async (req, res) => {
   res.json({ ...(await withVariants([p]))[0], images: imgs.map((i) => i.url) });
 }));
 
-// Live price and stock for the items in a cart. Missing ids are no longer for sale.
+// Live price, stock, dispatch town and couriers for the items in a cart. Missing ids are no longer for sale.
 r.get('/variants', wrap(async (req, res) => {
   const ids = String(req.query.ids || '').split(',').map(Number).filter(Boolean).slice(0, 50);
   if (!ids.length) return res.json([]);
   const [rows] = await pool.query(
-    `SELECT v.id, v.price, v.stock FROM product_variants v
+    `SELECT v.id, v.price, v.stock, v.product_id, p.origin FROM product_variants v
      JOIN products p ON p.id = v.product_id WHERE v.id IN (?) AND p.is_active = 1`,
     [ids]
   );
-  res.json(rows.map((r) => ({ id: r.id, price: Number(r.price), stock: r.stock })));
+  const [pc] = rows.length
+    ? await pool.query(
+        `SELECT pc.product_id, pc.courier_id FROM product_couriers pc
+         JOIN couriers c ON c.id = pc.courier_id AND c.is_active = 1 WHERE pc.product_id IN (?)`,
+        [[...new Set(rows.map((r) => r.product_id))]]
+      )
+    : [[]];
+  res.json(rows.map((r) => ({
+    id: r.id, price: Number(r.price), stock: r.stock, origin: r.origin,
+    couriers: pc.filter((x) => x.product_id === r.product_id).map((x) => x.courier_id),
+  })));
 }));
 
 export default r;

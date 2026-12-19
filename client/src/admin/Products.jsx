@@ -5,8 +5,8 @@ import { toast } from 'sonner';
 import Img from '../components/Img';
 import { Notice, field, primaryBtn } from '../components/ui';
 import { money } from '../lib';
-import { useStore } from '../store';
 import { useApi } from './Auth';
+import { useStore } from '../store';
 
 export function ProductsList() {
   const api = useApi();
@@ -44,7 +44,7 @@ export function ProductsList() {
                 </td>
                 <td className="px-4 py-2">
                   <Link to={`/admin/products/${p.id}`} className="font-semibold text-brand underline">{p.name}</Link>
-                  <br /><span className="text-[12px] text-muted">From {p.origin}</span>
+                  <br /><span className="text-[12px] text-muted">Dispatched from {p.origin}</span>
                   {!p.image_url && <span className="ml-2 text-[12px] font-semibold text-amber-800">No photo yet</span>}
                 </td>
                 <td className="px-4 py-2">{p.category}</td>
@@ -61,8 +61,7 @@ export function ProductsList() {
   );
 }
 
-const EMPTY = { name: '', category_id: '', subtitle: '', description: '', origin: '', note: '', is_deal: false, is_active: true, variants: [{ label: '', price: '', stock: '' }] };
-const ORIGINS_FALLBACK = ['Blantyre', 'Lilongwe', 'Zomba', 'Mzuzu', 'Ntcheu'];
+const EMPTY = { name: '', category_id: '', subtitle: '', description: '', origin: '', couriers: [], note: '', is_deal: false, is_active: true, variants: [{ label: '', price: '', stock: '' }] };
 const LABEL_CHIPS = ['Each', '250g', '500g', '1kg', 'Pack', 'Dozen'];
 const OK_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -138,9 +137,9 @@ export function ProductForm() {
   const isNew = !id;
   const api = useApi();
   const { shop } = useStore();
-  const origins = shop.cities.filter((c) => c !== 'Other');
   const nav = useNavigate();
   const [cats, setCats] = useState([]);
+  const [allCouriers, setAllCouriers] = useState([]);
   const [p, setP] = useState(EMPTY);
   const [images, setImages] = useState([]);
   const [staged, setStaged] = useState([]);
@@ -151,7 +150,7 @@ export function ProductForm() {
   const stagedRef = useRef([]);
   stagedRef.current = staged;
   useEffect(() => () => stagedRef.current.forEach((s) => URL.revokeObjectURL(s.url)), []);
-  const originList = [...new Set([...(origins.length ? origins : ORIGINS_FALLBACK), p.origin].filter(Boolean))];
+  const originList = [...new Set([...shop.districts, p.origin].filter(Boolean))];
 
   const load = () =>
     api('GET', `/products/${id}`)
@@ -160,6 +159,13 @@ export function ProductForm() {
 
   useEffect(() => {
     api('GET', '/categories').then(setCats).catch((e) => setErr(e.message));
+    api('GET', '/couriers')
+      .then((cs) => {
+        setAllCouriers(cs);
+        // A new product starts with every courier in use ticked; untick the ones that cannot carry it.
+        if (isNew) setP((cur) => ({ ...cur, couriers: cs.filter((c) => c.is_active).map((c) => c.id) }));
+      })
+      .catch((e) => setErr(e.message));
     if (!isNew) load();
   }, [id]);
 
@@ -252,7 +258,7 @@ export function ProductForm() {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Delete ${p.name}? Past orders keep their item details.`)) return;
+    if (!window.confirm(`Delete ${p.name}? Its photos and options are deleted too.`)) return;
     try {
       await api('DELETE', `/products/${id}`);
       toast.success('Product deleted');
@@ -280,18 +286,37 @@ export function ProductForm() {
               </select>
             </div>
             <div>
-              <Label htmlFor="o">Where is the stock kept?</Label>
+              <Label htmlFor="o">Dispatched from</Label>
               <select id="o" required value={p.origin} onChange={set('origin')} className={field}>
-                <option value="">Choose a town</option>
+                <option value="">Choose a district</option>
                 {originList.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
-              <p className="mt-1 text-[12px] text-muted">Pick the town. Stock in Kanjedza counts as Blantyre. This decides the delivery rules.</p>
+              <p className="mt-1 text-[12px] text-muted">The district you send this product from. Shown on the product page and in the cart.</p>
             </div>
             <div className="sm:col-span-2"><Label htmlFor="s">Short line under the name</Label><input id="s" value={p.subtitle} onChange={set('subtitle')} className={field} /></div>
             <div className="sm:col-span-2"><Label htmlFor="d">Description</Label><textarea id="d" rows={4} value={p.description} onChange={set('description')} className={field} /></div>
             <div className="sm:col-span-2"><Label htmlFor="nt">Customer note (for example, Sent unripe.)</Label><input id="nt" value={p.note} onChange={set('note')} className={field} /></div>
             <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_active} onChange={set('is_active')} className="accent-[var(--color-brand)]" /> Show in the shop</label>
             <label className="flex min-h-11 items-center gap-2 text-[14px]"><input type="checkbox" checked={p.is_deal} onChange={set('is_deal')} className="accent-[var(--color-brand)]" /> Daily deal</label>
+          </section>
+
+          <section className="rounded-xl border border-line bg-white p-5">
+            <h2 className="text-[16px] font-bold">Couriers for this product</h2>
+            <p className="mt-1 text-[13px] text-muted">Tick the couriers that can carry it. Shoppers only see the ones that also reach their district. Leave all unticked if it is not sent by courier and you arrange delivery on WhatsApp.</p>
+            <div className="mt-3 grid gap-x-4 sm:grid-cols-2">
+              {allCouriers.map((c) => (
+                <label key={c.id} className="flex min-h-11 items-center gap-2 text-[14px]">
+                  <input
+                    type="checkbox"
+                    checked={p.couriers.includes(c.id)}
+                    onChange={() => setP((cur) => ({ ...cur, couriers: cur.couriers.includes(c.id) ? cur.couriers.filter((x) => x !== c.id) : [...cur.couriers, c.id] }))}
+                    className="accent-[var(--color-brand)]"
+                  />
+                  {c.name}{c.is_active ? '' : ' (not in use)'}
+                </label>
+              ))}
+              {!allCouriers.length && <p className="text-[13px] text-muted">No couriers yet. Add them under Couriers.</p>}
+            </div>
           </section>
 
           <section className="rounded-xl border border-line bg-white p-5">

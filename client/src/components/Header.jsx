@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, ShoppingCart, User, X } from 'lucide-react';
+import { ShoppingCart, X } from 'lucide-react';
 import { useStore } from '../store';
-import { useAccount } from '../account';
 
 const TwoLineMenu = () => (
   <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
@@ -45,14 +44,12 @@ function IconLink({ to, label, count = 0, children }) {
 }
 
 export default function Header() {
-  const { count, wished } = useStore();
-  const { profile, logout } = useAccount();
+  const { count } = useStore();
   const [open, setOpen] = useState(false);
   const links = [
     { label: 'Categories', to: '/#categories' },
     { label: 'Deals', to: '/?c=deals#products' },
     { label: 'New Arrivals', to: '/#products' },
-    ...(profile ? [{ label: 'My Orders', to: '/orders' }] : []),
   ];
   const drawerLink = 'rounded-md px-3 py-3 text-[15px] text-white hover:bg-brand-hover';
 
@@ -79,17 +76,7 @@ export default function Header() {
         </nav>
 
         <div className="flex items-center gap-1">
-          <div className="hidden md:block">
-            <IconLink to="/wishlist" label="Wishlist" count={wished.size}><Heart size={20} strokeWidth={1.75} /></IconLink>
-          </div>
-          {profile && <IconLink to="/cart" label="Shopping cart" count={count}><ShoppingCart size={20} strokeWidth={1.75} /></IconLink>}
-          {profile ? (
-            <IconLink to="/account" label="My account"><User size={20} strokeWidth={1.75} /></IconLink>
-          ) : (
-            <Link to="/login" className="inline-flex min-h-11 items-center rounded-full border border-white/40 px-4 text-[13px] font-semibold text-white transition-colors duration-150 hover:bg-brand-hover">
-              Sign in
-            </Link>
-          )}
+          <IconLink to="/cart" label="Shopping cart" count={count}><ShoppingCart size={20} strokeWidth={1.75} /></IconLink>
         </div>
       </div>
 
@@ -110,21 +97,8 @@ export default function Header() {
             {links.map((l) => (
               <Link key={l.label} to={l.to} onClick={() => setOpen(false)} className={drawerLink}>{l.label}</Link>
             ))}
-            <Link to="/wishlist" onClick={() => setOpen(false)} className={drawerLink}>Wishlist{wished.size > 0 ? ` (${wished.size})` : ''}</Link>
+            <Link to="/cart" onClick={() => setOpen(false)} className={drawerLink}>Cart{count > 0 ? ` (${count})` : ''}</Link>
           </nav>
-          <div className="mt-auto flex flex-col border-t border-white/[0.12] pt-3">
-            {profile ? (
-              <>
-                <Link to="/account" onClick={() => setOpen(false)} className={drawerLink}>My account</Link>
-                <button onClick={() => { logout(); setOpen(false); }} className={`${drawerLink} text-left`}>Sign out</button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" onClick={() => setOpen(false)} className={drawerLink}>Sign in</Link>
-                <Link to="/register" onClick={() => setOpen(false)} className={drawerLink}>Create an account</Link>
-              </>
-            )}
-          </div>
         </aside>
       </div>
     </header>

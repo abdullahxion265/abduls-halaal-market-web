@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, Plus, Check, ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
+import { Plus, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
 import Img from './Img';
 import { useStore } from '../store';
-import { useOrdering } from '../ordering';
-import { money, waBook } from '../lib';
+import { money } from '../lib';
 import { track } from '../pixel';
 
 function Arrow({ label, disabled, onClick, children }) {
@@ -22,22 +21,20 @@ function Arrow({ label, disabled, onClick, children }) {
 }
 
 export function Card({ p }) {
-  const { add, wished, toggleWish, shop } = useStore();
-  const { canOrder } = useOrdering();
+  const { add } = useStore();
   const nav = useNavigate();
   const [added, setAdded] = useState(false);
   const single = p.variants.length === 1 ? p.variants[0] : null;
   const inStock = p.variants.some((v) => v.stock > 0);
   const from = p.variants.length ? Math.min(...p.variants.map((v) => v.price)) : 0;
   const to = p.variants.length ? Math.max(...p.variants.map((v) => v.price)) : 0;
-  const isWished = wished.has(p.id);
   const btn = 'mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1 rounded-full px-3 text-[13px] font-semibold tracking-[0.01em] transition-colors duration-150';
 
   const onAdd = () => {
     if (!single) return nav(`/product/${p.slug}`);
     add({
       variantId: single.id, productId: p.id, slug: p.slug, name: p.name, label: single.label,
-      price: single.price, image: p.image_url, origin: p.origin, note: p.note, stock: single.stock,
+      price: single.price, image: p.image_url, origin: p.origin, couriers: p.couriers, note: p.note, stock: single.stock,
     });
     track('AddToCart', { content_ids: [String(p.id)], content_type: 'product', value: single.price, currency: 'MWK' });
     toast.success(`${p.name} added to cart`, { action: { label: 'View cart', onClick: () => nav('/cart') } });
@@ -47,20 +44,10 @@ export function Card({ p }) {
 
   return (
     <article className="flex flex-col rounded-xl border border-line bg-white p-3 transition-colors duration-150 hover:border-brand md:p-4">
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-sand-deep">
+      <div className="aspect-square overflow-hidden rounded-lg bg-sand-deep">
         <Link to={`/product/${p.slug}`} aria-label={p.name} tabIndex={-1}>
           <Img src={p.image_url} alt="" className="h-full w-full" />
         </Link>
-        <button
-          aria-label={isWished ? `Remove ${p.name} from wishlist` : `Add ${p.name} to wishlist`}
-          aria-pressed={isWished}
-          onClick={() => { toggleWish(p.id); toast(isWished ? 'Removed from wishlist' : 'Saved to wishlist'); }}
-          className={`group absolute right-0 top-0 grid h-11 w-11 place-items-center ${isWished ? 'text-brand' : 'text-muted'}`}
-        >
-          <span className="grid h-8 w-8 place-items-center rounded-full bg-white/90 transition-colors duration-150 group-hover:text-brand">
-            <Heart size={18} strokeWidth={1.75} fill={isWished ? 'currentColor' : 'none'} />
-          </span>
-        </button>
       </div>
       <h3 className="mt-3 text-[15px] font-semibold leading-snug">
         <Link to={`/product/${p.slug}`} className="hover:text-brand">{p.name}</Link>
@@ -68,25 +55,14 @@ export function Card({ p }) {
       <p className="text-[12px] text-muted">{p.subtitle}</p>
       <div className="mt-auto pt-3">
         <span className="text-[14px] font-bold text-brand">{to > from ? 'From ' : ''}{money(from)}</span>
-        {!canOrder(p.origin) ? (
-          <a
-            href={waBook(shop.whatsapp, p.name, single?.label, from)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${btn} border border-brand text-brand hover:bg-sand`}
-          >
-            <MessageCircle size={14} strokeWidth={2} aria-hidden="true" /> Book on WhatsApp
-          </a>
-        ) : (
-          <button
-            disabled={!inStock}
-            aria-label={single ? `Add ${p.name} to cart` : `Choose options for ${p.name}`}
-            onClick={onAdd}
-            className={`${btn} bg-brand text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40`}
-          >
-            {!inStock ? 'Sold out' : added ? (<><Check size={14} strokeWidth={2} aria-hidden="true" /> Added</>) : single ? (<><Plus size={14} strokeWidth={2} aria-hidden="true" /> Add</>) : 'Options'}
-          </button>
-        )}
+        <button
+          disabled={!inStock}
+          aria-label={single ? `Add ${p.name} to cart` : `Choose options for ${p.name}`}
+          onClick={onAdd}
+          className={`${btn} bg-brand text-white hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40`}
+        >
+          {!inStock ? 'Sold out' : added ? (<><Check size={14} strokeWidth={2} aria-hidden="true" /> Added</>) : single ? (<><Plus size={14} strokeWidth={2} aria-hidden="true" /> Add to cart</>) : 'Options'}
+        </button>
       </div>
     </article>
   );

@@ -14,6 +14,10 @@ export async function settlePayment(txRef) {
     return { ...pay, status: 'failed' };
   }
   if (!v.success) return pay;
+  if (v.txRef && v.txRef !== txRef) {
+    console.error(`Payment ${txRef}: PayChangu answered for a different reference (${v.txRef})`);
+    return pay;
+  }
   if (!(v.amount >= Number(pay.amount)) || (v.currency && v.currency !== pay.currency)) {
     console.error(`Payment ${txRef}: amount or currency mismatch`, v, pay.amount, pay.currency);
     return pay;

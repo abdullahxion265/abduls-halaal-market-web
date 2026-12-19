@@ -12,13 +12,9 @@ export default function AdminLayout() {
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-2 px-4 py-3 md:px-8">
           <span className="text-[16px] font-bold text-white">Admin</span>
           <nav className="flex flex-wrap items-center gap-1" aria-label="Admin">
-            <NavLink to="/admin/orders" className={tab}>Orders</NavLink>
             <NavLink to="/admin/products" className={tab}>Products</NavLink>
             <NavLink to="/admin/categories" className={tab}>Categories</NavLink>
-            <NavLink to="/admin/zones" className={tab}>Areas</NavLink>
-            <NavLink to="/admin/riders" className={tab}>Riders</NavLink>
-            <NavLink to="/admin/waitlist" className={tab}>Waitlist</NavLink>
-            <NavLink to="/admin/customers" className={tab}>Customers</NavLink>
+            <NavLink to="/admin/couriers" className={tab}>Couriers</NavLink>
             <Link to="/" className="rounded-md px-3 py-1.5 text-[14px] text-white hover:bg-brand-hover">View shop</Link>
             <button onClick={logout} className="rounded-md px-3 py-1.5 text-[14px] text-white hover:bg-brand-hover">Sign out</button>
           </nav>

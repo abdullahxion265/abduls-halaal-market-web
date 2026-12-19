@@ -26,6 +26,7 @@ export default function Register() {
   const [wait, setWait] = useState({ zone_id: '', area_text: '' });
   const [joined, setJoined] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   if (profile) return <Navigate to="/account" replace />;
 
   const notListed = f.zone_id === NOT_LISTED;
@@ -34,6 +35,7 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true);
+    setError('');
     try {
       if (notListed) {
         await joinWaitlist({ name: f.name, phone: f.phone, email: f.email, zone_id: wait.zone_id || undefined, area_text: wait.area_text });
@@ -45,6 +47,7 @@ export default function Register() {
         nav(state?.from || '/', { replace: true });
       }
     } catch (e2) {
+      setError(e2.message);
       toast.error(e2.message, { duration: 7000 });
     } finally {
       setBusy(false);
@@ -71,6 +74,7 @@ export default function Register() {
         <div>
           <h1 className="text-[22px] font-bold md:text-[28px]">Create your account</h1>
           <p className="mt-1 text-[14px] text-muted">Already registered? <Link to="/login" state={state} className="font-semibold text-brand underline">Sign in</Link></p>
+          {error && <Notice tone="error">{error}</Notice>}
           <form onSubmit={submit} className="mt-6 grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2"><Label id="n">Full name</Label><input id="n" required autoComplete="name" value={f.name} onChange={set('name')} className={field} /></div>
             <div><Label id="p">Phone number</Label><input id="p" required type="tel" autoComplete="tel" placeholder="0999 123 456" value={f.phone} onChange={set('phone')} className={field} /></div>

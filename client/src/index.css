@@ -34,14 +34,3 @@ header :focus-visible { outline-color: #fff; }
 @media (prefers-reduced-motion: reduce) {
   * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
-
-/* Map pins (no image files needed) */
-.map-pin { background: none; border: 0; }
-.map-pin span {
-  display: block; width: 24px; height: 24px; border: 3px solid #fff; border-radius: 50% 50% 50% 0;
-  transform: rotate(-45deg); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-}
-.map-pin-green span { background: #23533A; }
-.map-pin-amber span { background: #C8902E; }
-.map-pin-blue span { background: #2B6CB0; }
-.leaflet-container { font-family: var(--font-sans); z-index: 0; }

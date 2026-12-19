@@ -314,8 +314,9 @@ meRouter.post('/orders/:id/pay', wrap(async (req, res) => {
     email: c.email || process.env.PAYCHANGU_FALLBACK_EMAIL || process.env.ORDER_NOTIFY_EMAIL || 'orders@halaalmarket.mw',
     firstName: first, lastName: rest.join(' '),
     txRef, orderNo: o.order_no, description: `Order ${o.order_no}`,
+    // PayChangu sends the customer's browser to callbackUrl after a successful payment, and to returnUrl when they cancel or fail.
     callbackUrl: `${base}/api/payments/paychangu/callback`,
-    returnUrl: `${base}/orders/${o.id}?paid=1`,
+    returnUrl: `${base}/orders/${o.id}?pay=failed`,
   });
   await pool.query('INSERT INTO payments (order_id, tx_ref, amount, checkout_url) VALUES (?,?,?,?)', [o.id, txRef, o.total, url]);
   await pool.query("UPDATE orders SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid'", [o.id]);

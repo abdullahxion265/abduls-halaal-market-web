@@ -37,9 +37,15 @@ export default function MyOrder() {
 
   // Coming back from PayChangu: ask the server to confirm the payment with PayChangu.
   useEffect(() => {
-    if (sp.get('paid') !== '1') return;
+    const paidBack = sp.get('paid') === '1';
+    const failedBack = sp.get('pay') === 'failed';
+    if (!paidBack && !failedBack) return;
     api('POST', `/me/orders/${id}/pay/verify`)
-      .then((r) => (r.paid ? toast.success('Payment received. Thank you!') : toast('We are still confirming your payment. This page updates by itself.')))
+      .then((r) => (r.paid
+        ? toast.success('Payment received. Thank you!')
+        : failedBack
+        ? toast.error('The payment was not completed. You can try again with Pay now.', { duration: 8000 })
+        : toast('We are still confirming your payment. This page updates by itself.')))
       .then(load)
       .catch(() => {})
       .finally(() => setSp({}, { replace: true }));

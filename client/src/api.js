@@ -12,8 +12,6 @@ async function request(method, path, body) {
 }
 
 export const getConfig = () => request('GET', '/api/config');
-export const getZones = () => request('GET', '/api/zones');
-export const joinWaitlist = (body) => request('POST', '/api/waitlist', body);
 export const getCategories = () => request('GET', '/api/categories');
 export const getProduct = (slug) => request('GET', `/api/products/${encodeURIComponent(slug)}`);
 export const getVariants = (ids) => request('GET', `/api/variants?ids=${ids.join(',')}`);

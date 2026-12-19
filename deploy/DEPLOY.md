@@ -54,9 +54,8 @@ PUBLIC_URL=https://example.com
 TRUST_PROXY=1
 UPLOAD_DIR=/var/lib/halaal-market/uploads
 CORS_ORIGIN=
-PAYCHANGU_SECRET_KEY=<your PayChangu secret key, test key first>
 ```
-Also fill SMTP_*, SHOP_WHATSAPP and the SHOP_* contact lines when you have them. Leave `VITE_API_URL` empty for the client (same origin).
+Also fill SHOP_WHATSAPP and the SHOP_* contact lines when you have them. Leave `VITE_API_URL` empty for the client (same origin).
 
 Optional Meta Pixel: put `VITE_META_PIXEL_ID=your_pixel_id` in `client/.env` before building.
 
@@ -67,14 +66,6 @@ npm install --omit=dev
 npm run create-admin -- you@example.com "a password of 10 or more characters"
 cd ../client && npm install && npm run build
 ```
-
-## 6b. First riders, delivery area, PayChangu
-
-After the app is running (step 7): sign in at `https://example.com/admin`, then
-- Areas: open Machinjiri, set the real map centre and radius, save.
-- Riders: add your rider(s). They sign in at `https://example.com/rider` on their phone and must allow location access (the page needs HTTPS, which step 8 sets up).
-- PayChangu: with the test key, place an order as a customer, pick it up as the rider, press Pay now, and complete the test payment. The order must flip to Paid. Then switch `PAYCHANGU_SECRET_KEY` to the live key and run `pm2 reload halaal-market --update-env`.
-- PayChangu must be able to reach `https://example.com/api/payments/paychangu/callback` (a public https address). It cannot reach localhost.
 
 ## 7. Run it with PM2
 
@@ -128,7 +119,7 @@ Every 500 error is logged with the request method and URL.
 
 From PowerShell: `scp abduls-halaal-market.zip youruser@SERVER_IP:/tmp/`
 On the server: `/var/www/halaal-market/deploy/update.sh /tmp/abduls-halaal-market.zip`
-Your `.env` and uploaded photos are kept. If a new version needs a database change, it ships as a file in `db/migrations`; run it with `sudo mysql halaal_market < db/migrations/<file>.sql`.
+Your `.env` and uploaded photos are kept. Updating from an earlier WhatsApp-only version? Run `db/migrations/dispatch_and_couriers.sql` once (dispatch districts and couriers); see the README. If a later version needs one, it ships as a file in `db/migrations`; run it with `sudo mysql halaal_market < db/migrations/<file>.sql`.
 
 ## Check it worked
 

@@ -1,7 +1,7 @@
 import { HttpError } from './util.js';
 
-// All PayChangu calls live in this file. Written from PayChangu's hosted-checkout API
-// (POST /payment, GET /verify-payment/{tx_ref}); compare with https://developer.paychangu.com/docs before going live.
+// All PayChangu calls live in this file, written against https://developer.paychangu.com/docs
+// (Standard Checkout: POST /payment; Transaction verification: GET /verify-payment/{tx_ref}).
 const BASE = (process.env.PAYCHANGU_BASE_URL || 'https://api.paychangu.com').replace(/\/$/, '');
 
 export const paychanguReady = () => !!process.env.PAYCHANGU_SECRET_KEY;
@@ -56,6 +56,7 @@ export async function verify(txRef) {
   return {
     success: r.ok && String(r.data?.status).toLowerCase() === 'success' && state === 'success',
     failed: ['failed', 'cancelled', 'canceled'].includes(state),
+    txRef: d.tx_ref,
     amount: Number(d.amount),
     currency: d.currency,
   };

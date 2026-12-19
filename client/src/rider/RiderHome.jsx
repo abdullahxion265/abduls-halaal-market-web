@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { MapPin, Navigation, Phone } from 'lucide-react';
+import { MapPin, Navigation, Phone, Route } from 'lucide-react';
 import { toast } from 'sonner';
 import { Chip, MapSkeleton, Notice, primaryBtn } from '../components/ui';
 import { fmtDist } from '../geo';
@@ -7,7 +7,7 @@ import { money } from '../lib';
 import { useRider, useRiderApi } from './RiderAuth';
 
 const RiderMap = lazy(() => import('../maps/RiderMap'));
-const nav = (o) => `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=motorcycle`;
+const googleMaps = (o) => `https://www.google.com/maps/dir/?api=1&destination=${o.lat},${o.lng}&travelmode=driving`;
 
 export default function RiderHome() {
   const { session, logout } = useRider();
@@ -17,13 +17,16 @@ export default function RiderHome() {
   const [data, setData] = useState({ nearby: [], mine: [] });
   const [tab, setTab] = useState('list');
   const [busy, setBusy] = useState(false);
+  const [route, setRoute] = useState(null);
+  const [routing, setRouting] = useState(false);
   const posRef = useRef(null);
   posRef.current = pos;
+  const mapSection = useRef(null);
 
   useEffect(() => {
     if (!navigator.geolocation) { setGeoErr('This phone cannot share its location.'); return; }
     const id = navigator.geolocation.watchPosition(
-      (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude }); setGeoErr(''); },
+      (p) => { setPos({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }); setGeoErr(''); },
       () => setGeoErr('Allow location access so we can show the nearest orders and let buyers follow you.'),
       { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
     );
@@ -60,6 +63,27 @@ export default function RiderHome() {
     return act(() => api('POST', `/orders/${o.id}/delivered`), 'Marked delivered. Waiting for the buyer to confirm.');
   };
 
+  // Draws the road route on our own map (OSRM, free, built on OpenStreetMap). Google Maps stays available as the other choice.
+  const showRoute = async (o) => {
+    if (!pos) return toast.error('Your location is not available yet. Allow location access and wait a moment.');
+    setRouting(true);
+    try {
+      const res = await fetch(`https://router.project-osrm.org/route/v1/driving/${pos.lng},${pos.lat};${o.lng},${o.lat}?overview=full&geometries=geojson`);
+      const d = await res.json();
+      if (d.code !== 'Ok' || !d.routes?.length) throw new Error('no route');
+      const r = d.routes[0];
+      setRoute({ id: `${o.id}-${Date.now()}`, order: o, coords: r.geometry.coordinates.map(([lng, lat]) => [lat, lng]), distance_m: r.distance, duration_s: r.duration });
+      setTab('map');
+      setTimeout(() => mapSection.current && mapSection.current.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    } catch {
+      toast.error('Could not build the route in the app right now. Use Google Maps instead.');
+    } finally {
+      setRouting(false);
+    }
+  };
+
+  const ghost = 'inline-flex min-h-11 items-center gap-2 rounded-full border border-brand px-4 text-[13px] font-semibold text-brand hover:bg-sand disabled:opacity-60';
+
   return (
     <div className="min-h-screen bg-cream">
       <header className="bg-brand">
@@ -94,8 +118,11 @@ export default function RiderHome() {
                   {o.notes && <p className="mt-1 text-[13px]"><strong>Note:</strong> {o.notes}</p>}
                   <ul className="mt-3 text-[14px]">{o.items.map((i, n) => <li key={n}>{i.qty} x {i.name} ({i.variant_label})</li>)}</ul>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <a href={`tel:+${o.phone}`} className="inline-flex min-h-11 items-center gap-2 rounded-full border border-brand px-4 text-[13px] font-semibold text-brand"><Phone size={16} strokeWidth={1.75} aria-hidden="true" /> Call</a>
-                    <a href={nav(o)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-brand px-4 text-[13px] font-semibold text-brand"><Navigation size={16} strokeWidth={1.75} aria-hidden="true" /> Directions</a>
+                    <a href={`tel:+${o.phone}`} className={ghost}><Phone size={16} strokeWidth={1.75} aria-hidden="true" /> Call</a>
+                    <button type="button" disabled={routing} onClick={() => showRoute(o)} className={ghost}><Route size={16} strokeWidth={1.75} aria-hidden="true" /> {routing ? 'Building route...' : 'Route in this app'}</button>
+                    <a href={googleMaps(o)} target="_blank" rel="noopener noreferrer" className={ghost}><Navigation size={16} strokeWidth={1.75} aria-hidden="true" /> Google Maps</a>
+                  </div>
+                  <div className="mt-3">
                     {o.rider_confirmed_at ? (
                       <span className="inline-flex min-h-11 items-center text-[13px] font-semibold text-brand">Delivered. Waiting for the buyer to confirm.</span>
                     ) : (
@@ -109,7 +136,7 @@ export default function RiderHome() {
           </ul>
         </section>
 
-        <section>
+        <section ref={mapSection}>
           <div className="flex items-center justify-between">
             <h2 className="text-[18px] font-bold">Nearest orders ({data.nearby.length})</h2>
             <div className="inline-flex overflow-hidden rounded-full border border-line-strong bg-white text-[13px] font-semibold" role="tablist">
@@ -119,13 +146,24 @@ export default function RiderHome() {
             </div>
           </div>
           {!pos && !geoErr && <p className="mt-2 text-[13px] text-muted">Finding your location...</p>}
+          {pos && pos.accuracy > 200 && <p className="mt-2 text-[13px] font-semibold text-amber-800">Your location is only accurate to about {fmtDist(pos.accuracy)}, so distances are rough. Turn on GPS, or move outside.</p>}
 
           {tab === 'map' ? (
             <div className="mt-3">
               <Suspense fallback={<MapSkeleton className="h-96" />}>
-                <RiderMap me={pos} waiting={data.nearby} mine={data.mine} onPickup={pickup} className="h-96" />
+                <RiderMap me={pos} waiting={data.nearby} mine={data.mine} route={route} onPickup={pickup} className="h-96" />
               </Suspense>
-              <p className="mt-2 text-[12px] text-muted">Blue is you, green is a waiting order, amber is a parcel you are carrying. Tap a green pin to pick it up.</p>
+              {route ? (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-sand p-3 text-[13px]">
+                  <span><strong>Route to {route.order.order_no}:</strong> {fmtDist(route.distance_m)}, about {Math.max(1, Math.round(route.duration_s / 60))} min by road (an estimate based on car roads).</span>
+                  <span className="flex gap-3">
+                    <a href={googleMaps(route.order)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-semibold text-brand underline">Open in Google Maps</a>
+                    <button type="button" onClick={() => setRoute(null)} className="min-h-11 font-semibold text-brand underline">Clear route</button>
+                  </span>
+                </div>
+              ) : (
+                <p className="mt-2 text-[12px] text-muted">Blue is you, green is a waiting order, amber is a parcel you are carrying. Tap a green pin to pick it up. Use the buttons on the map to centre on yourself or see everything.</p>
+              )}
             </div>
           ) : (
             <ul className="mt-3 space-y-3">

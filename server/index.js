@@ -5,11 +5,7 @@ import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
 import pool from './db.js';
 import catalog from './routes/catalog.js';
-import zones from './routes/zones.js';
-import payments from './routes/payments.js';
-import rider from './routes/rider.js';
 import admin from './routes/admin.js';
-import { authRouter, meRouter } from './routes/me.js';
 import { mountClient } from './routes/pages.js';
 import { UPLOAD_DIR } from './upload.js';
 import { wrap } from './util.js';
@@ -33,10 +29,8 @@ app.use(helmet({
       scriptSrc: ["'self'", 'https://connect.facebook.net'],
       styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
-      // OpenStreetMap tiles for the delivery maps
-      imgSrc: ["'self'", 'data:', 'blob:', 'https://www.facebook.com', 'https://tile.openstreetmap.org', 'https://*.tile.openstreetmap.org'],
-      // Nominatim (OpenStreetMap) place search on the map
-      connectSrc: ["'self'", 'https://www.facebook.com', 'https://connect.facebook.net', 'https://nominatim.openstreetmap.org'],
+      imgSrc: ["'self'", 'data:', 'blob:', 'https://www.facebook.com'],
+      connectSrc: ["'self'", 'https://www.facebook.com', 'https://connect.facebook.net'],
       objectSrc: ["'none'"],
       frameAncestors: ["'none'"],
       upgradeInsecureRequests: prod ? [] : null,
@@ -59,11 +53,6 @@ app.get('/api/health', wrap(async (_req, res) => {
   res.json({ ok: true });
 }));
 app.use('/api/admin', admin);
-app.use('/api/auth', authRouter);
-app.use('/api/me', meRouter);
-app.use('/api/rider', rider);
-app.use('/api/payments', payments);
-app.use('/api', zones);
 app.use('/api', catalog);
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 

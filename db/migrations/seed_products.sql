@@ -1,4 +1,4 @@
--- Loads your product list into an EXISTING database without touching orders.
+-- Loads your product list into an EXISTING database.
 -- Safe to run more than once: products that already exist (same slug) are skipped.
 -- Run in phpMyAdmin (SQL tab) with the halaal_market database selected.
 -- Stock numbers below are placeholders. Set the real stock in the admin panel before you go live.

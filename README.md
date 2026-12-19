@@ -1,18 +1,18 @@
 # Abdul's Halaal Market
 
-Online shop with customer accounts, rider delivery in open areas, live map tracking, PayChangu payments and an admin panel.
-React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db). Maps: Leaflet with free OpenStreetMap tiles.
+Simple WhatsApp shop. Visitors browse, add to a cart, and send the cart to you on WhatsApp. No accounts, no online payment, no riders, no maps.
+React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed (db).
 
 ## Run locally (XAMPP)
 
 1. Start MySQL in XAMPP.
-2. Import `db/schema.sql` in phpMyAdmin (Import tab). It resets the database, so run it on first setup only. (Upgrading an existing shop: see "Upgrading" below.)
+2. Import `db/schema.sql` in phpMyAdmin (Import tab). It resets the database, so run it on first setup only. Already have a shop database? Skip this step: the product tables did not change.
 3. Server:
    ```
    cd server
    copy .env.example .env
    ```
-   Open `server/.env` and set `JWT_SECRET` (the server will not start without it):
+   Open `server/.env` and set `JWT_SECRET` (the server will not start without it; it signs your admin login):
    ```
    node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
    ```
@@ -30,61 +30,43 @@ React + Vite + Tailwind (client), Express + MySQL (server), SQL schema and seed 
    ```
    Open http://localhost:5173
 
-## How the shop works
+## How it works
 
-- **Who can order online:** signed-in customers whose delivery pin is inside an open delivery area, for products kept in Blantyre (`HUB_CITY`). Everyone else (guests, people outside the areas, items kept elsewhere) sees **Book on WhatsApp** on every product, which opens WhatsApp to 0990852332 (`SHOP_WHATSAPP`) with the product filled in.
-- **Delivery areas:** Admin, Areas. Machinjiri is open. Chilobwe, Manase, Chileka and Area 25 (Lilongwe) are ready to switch on. Each area is a map circle (centre and radius). **Machinjiri's centre is an approximate guess: open Admin, Areas, Machinjiri and set the real centre and radius before real customers order.** Switching an area on emails waitlist people who gave an email; for the rest, use the Waitlist page to message them on WhatsApp. A notice bar on every page tells visitors which areas are open and which are coming.
-- **Registration:** name, phone, optional email, password, area, address and landmark. People in an area that is not open yet join the waitlist instead. The exact delivery pin is set on the map at checkout and can be saved as the default.
-- **An order:** the customer pins the delivery spot, places the order, and pays nothing yet. The order waits for a rider.
-- **Riders:** add riders in Admin, Riders. They sign in at `/rider` on their phone, see the nearest waiting orders (list or map, nearest first, from their GPS), and tap Pick up. Waiting orders show only the area and pin; the customer's name, phone and address appear once the rider has taken the order. While a rider carries parcels, their position is sent to the shop every 12 seconds and shown to the buyer on the order page.
-- **Payment, "cash first, delivery second":** once a rider has picked the parcel up, the buyer gets a **Pay now** button (PayChangu: mobile money or card). The rider's Parcel delivered button stays locked until the order shows Paid.
-- **Cash on delivery** unlocks after `COD_UNLOCK_ORDERS` (3) completed, paid orders. The rider confirms the cash they collected.
-- **Completed:** an order is completed only when the rider and the buyer have both pressed Parcel delivered.
-- **Delivery fee:** `DELIVERY_FEE` (0 for now), added to every order total.
-- **Limits:** one customer can have at most 3 open orders at once; a rider cannot be double-booked on the same order (two riders tapping Pick up at once is handled).
-- **Accounts:** order history with Order again, saved address and pin, wishlist saved to the account, and a progress bar towards cash on delivery.
-
-## PayChangu
-
-All PayChangu code is in `server/paychangu.js` (hosted checkout: `POST /payment` and `GET /verify-payment/{tx_ref}`) and `server/payments.js`.
-
-1. Put your secret key in `server/.env` as `PAYCHANGU_SECRET_KEY`. Use the **test** key first.
-2. The server never trusts a browser or webhook saying "paid". It takes the transaction reference and asks PayChangu directly, and only marks the order paid when PayChangu confirms the full amount in MWK.
-3. In production set `PUBLIC_URL` to your https address. PayChangu calls `PUBLIC_URL/api/payments/paychangu/callback` after a payment, and returns the customer to `PUBLIC_URL/orders/<id>?paid=1`. On localhost the callback cannot reach you, but the return page still verifies the payment.
-4. **This integration was written without opening PayChangu's documentation. Before going live, compare `server/paychangu.js` with https://developer.paychangu.com/docs (endpoint paths, field names, response shape) and make one test payment with the test key.**
+- **Shoppers:** browse, search, filter, open a product, pick an option, add to the cart. No sign-in.
+- **The cart** is kept in the shopper's browser. It re-checks prices and stock against the shop each time it opens.
+- **Delivery at checkout:** the shopper picks their district. The cart splits into one parcel per dispatch district (items sent from Blantyre in one parcel, items sent from Ntcheu in another). For each parcel they see only the couriers that serve their district and carry every item in it, or "Arrange with us" for local delivery and pickup. If no courier fits, they are told you will arrange delivery on WhatsApp. Courier cost is never charged on the site: you confirm it in the chat.
+- **Send order on WhatsApp** opens WhatsApp to `SHOP_WHATSAPP` (0990852332) with the whole cart written out: items grouped by dispatch district, the chosen courier for each parcel, line totals, total, the shopper's district, and the optional name, area and note. Each product page also has a one-item "order just this" link.
+- **You** confirm availability, delivery cost and payment on WhatsApp. Nothing is charged or saved by the website, and there is no order list: your WhatsApp chat is the order book.
+- **Stock** is a number you set by hand. 0 shows Sold out, and a shopper cannot add more than the stock number. Orders do not reduce it.
 
 ## Admin panel (`/admin`)
 
-Orders (status, payment, rider, timestamps, delivery pin link), Products and Categories (photos, options, stock), Areas (map editor), Riders, Waitlist, Customers.
-Forgotten customer password: `npm run reset-customer -- 0999123456 "new password"` on the server, then send it to them on WhatsApp.
+Sign in with the account you made with `create-admin`. Three tabs:
+- **Products:** add and edit products: Dispatched from (district), couriers that can carry it, options (label, price, stock), photos (drag and drop, first photo is the cover), Daily deal, Show in the shop. A product with no couriers ticked is delivered by arrangement on WhatsApp.
+- **Categories:** add, rename, category image.
+- **Couriers:** add couriers, switch one off, and tick the districts each one really delivers to.
 
-## Your setup checklist
+## Setup checklist
 
 - Logo: `client/public/logo.png` (transparent PNG, light colours for the green header).
-- Product photos: upload them in the admin panel (Products, open a product, Add photo).
-- Stock: the starter catalogue uses placeholder stock numbers. Set real stock in the admin panel before you go live.
-- Machinjiri map centre and radius: Admin, Areas.
-- `PAYCHANGU_SECRET_KEY`, `SHOP_PHONE`, `SHOP_EMAIL`, `SMTP_*` in `server/.env`.
-- Policy pages (Delivery, Returns, Terms, Privacy) are drafts in `client/src/pages/Info.jsx`. Review them before launch.
+- Product photos: upload in Admin, Products.
+- **Couriers (important):** the starter data is a placeholder. CTS, Speed, Smart and Post Office are each set to serve all 28 districts, and every product is set to use all four. Until you edit Admin, Couriers (districts each one really serves) and the couriers on each product, shoppers are shown couriers that may not reach them.
+- **Dispatch district:** existing products were seeded as Blantyre, except soursop and nsinjiro (Ntcheu) and cucumbers (Lilongwe). Correct any others in Admin, Products.
+- Stock: the starter catalogue uses placeholder stock of 10 (loafers 1). Set real numbers.
+- `server/.env`: `SHOP_WHATSAPP`, and optionally `SHOP_PHONE`, `SHOP_EMAIL`, `SHOP_FACEBOOK`, `SHOP_WHATSAPP_GROUP`, `SHOP_TIKTOK`.
+- Policy pages (Delivery, Returns, Terms, Privacy) are drafts in `client/src/pages/Info.jsx`. Read and adjust them before launch.
 
-## Upgrading an existing shop (keeps products, photos and orders)
+## Upgrading an existing database to dispatch districts and couriers
 
-Run these in phpMyAdmin (SQL tab, `halaal_market` selected), in order, only the ones you have not run yet:
-1. `db/migrations/phase3.sql` (admin panel tables)
-2. `db/migrations/batch1.sql`
-3. `db/migrations/phase5.sql` (accounts, areas, riders, payments). Old orders are kept: delivered becomes completed, other in-progress states become "with a rider" (open them in the admin and press Waiting for a rider if one is stuck).
-4. `db/migrations/seed_products.sql` only if you want the starter catalogue loaded.
+Run `db/migrations/dispatch_and_couriers.sql` once in phpMyAdmin (SQL tab, halaal_market selected). It adds the courier tables, fills the placeholder couriers above, and renames the old Mzuzu dispatch town to Mzimba (Mzuzu). Nothing is deleted, and running it again does not overwrite your edits. Then run `npm install` again in `server` and `client`.
 
-Then add the new lines from `server/.env.example` to your `server/.env`, run `npm install` in `server` and `client`, and restart.
-The old manual mobile-money reference flow, the Track Order page and the unpaid-order auto-cancel job were removed.
+## Upgrading from the accounts / riders / PayChangu version
+
+- Replace the code, then in `server` and `client` run `npm install` again. Your products, photos and admin login keep working. `server/.env` can drop the `PAYCHANGU_*`, `SMTP_*`, `HUB_CITY`, `DELIVERY_FEE`, `COD_UNLOCK_ORDERS` and `ORDER_NOTIFY_EMAIL` lines; they are ignored.
+- The old tables (orders, customers, riders, zones, waitlist, payments) stay in the database untouched. Nothing reads them. To delete them for good, run `db/migrations/drop_unused_tables.sql` in phpMyAdmin. That erases old orders and customers, so back them up first if you want a record.
 
 ## Production extras
 
 - Link previews: set `PUBLIC_URL`. Product links shared on Facebook or WhatsApp show the product photo, name and price.
-- Meta Pixel: set `VITE_META_PIXEL_ID` in `client/.env` before building.
-- Maps and "Use my location" need HTTPS in production (the deploy guide sets that up).
-- OpenStreetMap's free tile servers are fine for a small shop. If map traffic grows, switch `TILE_URL` in `client/src/maps/common.js` to a tile provider.
-
-## Deploy
-
-Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`.
+- Meta Pixel: set `VITE_META_PIXEL_ID` in `client/.env` before building. It records page views, add to cart, and a click on Send order on WhatsApp.
+- Full SSH/VPS guide (Nginx, HTTPS, PM2, backups, updates): `deploy/DEPLOY.md`.
